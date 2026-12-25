@@ -120,6 +120,23 @@ npm run dev
 
 健康检查：`GET http://127.0.0.1:8000/api/health` 返回 `{"ok":true,"optimal_ready":true}` 表示后端与最短解查表均已就绪。
 
+### Windows 一键启动脚本
+
+在项目根目录用 PowerShell 执行：
+
+```powershell
+.\start-cubecam.ps1
+```
+
+默认以 `--host 0.0.0.0` 同时启动后端和前端（两个独立窗口分别显示日志），手机在同一 Wi-Fi 下可访问 `http://<电脑局域网IP>:5173`；脚本会自动停掉上次残留的本服务项目进程，并打印局域网地址。常用参数：
+
+```powershell
+.\start-cubecam.ps1 -LocalOnly   # 只监听 127.0.0.1，仅供本机访问
+.\start-cubecam.ps1 -Stop        # 停止本脚本启动的前后端进程
+```
+
+首次运行若提示执行策略限制，可用 `powershell -ExecutionPolicy Bypass -File .\start-cubecam.ps1`。
+
 ## 首次启动与初始化数据核对
 
 后端首次启动会在后台生成 Kociemba 最短解查找表，约 70 MB，存放在 `backend/data/tables/`，大约需要 20 分钟（只需一次）；CFOP 求解立即可用，表未就绪时「最短解」标签会提示。若这些表文件已经存在，启动加载只需几秒。
