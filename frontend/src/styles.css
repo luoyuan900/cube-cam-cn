@@ -549,6 +549,7 @@ a:hover {
 
 /* ---------- form fields ---------- */
 .scramble input,
+.scramble textarea,
 .an-form input:not([type="file"]),
 .an-form textarea,
 .vid-text textarea,
@@ -560,6 +561,7 @@ a:hover {
   transition: box-shadow 120ms, background-color 120ms;
 }
 .scramble input:hover,
+.scramble textarea:hover,
 .an-form input:not([type="file"]):hover,
 .an-form textarea:hover,
 .vid-text textarea:hover,
@@ -567,6 +569,7 @@ a:hover {
   box-shadow: 2px 2px 0 var(--gold);
 }
 .scramble input:focus-visible,
+.scramble textarea:focus-visible,
 .an-form input:not([type="file"]):focus-visible,
 .an-form textarea:focus-visible,
 .vid-text textarea:focus-visible,
@@ -635,13 +638,21 @@ input[type="file"]:disabled::file-selector-button {
   gap: 10px;
   width: 100%;
 }
-.scramble input {
+.scramble input,
+.scramble textarea {
   flex: 1;
   min-width: 0;
   padding: 8px 12px;
   font-size: 17px;
   font-weight: 500;
   word-spacing: 0.25em;
+}
+.scramble textarea {
+  resize: none;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  line-height: 1.45;
+  overflow-y: auto;
 }
 
 .cross-pick {
@@ -2678,7 +2689,7 @@ input[type="file"]:disabled::file-selector-button {
 
 /* the scramble line: field, then Random and Scan cube */
 .scramble-row {
-  align-items: stretch;
+  align-items: center;
 }
 .scramble-tools {
   display: flex;
@@ -2694,7 +2705,8 @@ input[type="file"]:disabled::file-selector-button {
 .scramble .field-help {
   margin: 0;
 }
-.scramble input[aria-invalid="true"] {
+.scramble input[aria-invalid="true"],
+.scramble textarea[aria-invalid="true"] {
   border-color: var(--bad);
 }
 
@@ -2977,7 +2989,8 @@ input[type="file"]:disabled::file-selector-button {
   .scramble-row {
     flex-wrap: wrap;
   }
-  .scramble-row input {
+  .scramble-row input,
+  .scramble-row textarea {
     flex-basis: 100%;
   }
   .scramble-tools {

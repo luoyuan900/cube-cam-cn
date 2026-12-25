@@ -456,10 +456,18 @@ export function SolvePage() {
         >
           <label htmlFor="scramble">打乱公式</label>
           <div className="scramble-row">
-            <input
+            <textarea
               id="scramble"
+              rows={2}
               value={scramble}
               onChange={(e) => typeScramble(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  window.clearTimeout(timer.current);
+                  void loadScramble(scramble);
+                }
+              }}
               placeholder="R U R' U' F2 D L2 B'"
               spellCheck={false}
               autoComplete="off"
