@@ -2,230 +2,217 @@
 
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/v1.1/versions/MITNC-1.0/LICENSE)
 
-A 3x3 Rubik's cube coach. Scan your cube with the camera, enter its colours by hand, or type a
-scramble, and get:
+一个 3x3 魔方教练。用摄像头扫描、手动录入贴纸颜色，或直接输入打乱公式，即可得到：
 
-- a **CFOP solution** you can follow step by step on a 3D cube: cross, four F2L pairs, OLL, PLL;
-- the **shortest solution** (about 20 moves, Kociemba two-phase).
+- **CFOP 分步解法**：可在 3D 魔方上逐步跟练——十字、4 组 F2L、OLL、PLL；
+- **最短解**（约 20 步，Kociemba 两阶段算法）。
 
-And **analyze your own solve**: paste the scramble and your moves (optionally with times) to get
-your cross / X-cross, each F2L pair, OLL and PLL (2-look spotted), splits, turns per second,
-pauses, a checked better way for every step, the top three things to practise and a 0–10 score
-with its breakdown.
+还能**分析你自己的复原**：粘贴打乱公式和你的步骤（可带时间），得到十字 / X-Cross、每组 F2L、OLL 与 PLL（自动识别两步法）、各阶段分段、每秒步数、停顿、每一步经过验证的更优做法、最值得练的三件事，以及带明细的 0–10 分评分。
 
-And **analyze a solve video**: upload a recording and its scramble; Cube Cam makes a first guess
-of your moves from the video, you check and fix them next to the video, then get the analysis.
+还能**分析复原视频**：上传视频和打乱公式，Cube Cam 先从视频猜出步骤，你对照视频核对修正，再进入完整分析。
 
-## Analyze a solve video
+## 分析复原视频
 
-On the **Solve video** page, choose a video of one solve. It plays at once from your own file,
-while Cube Cam gets it and makes the 1080p copy it reads in the background (iPhone HDR colours
-corrected). You can press **Analyze video** before that copy is done. A browser that can't play the phone's
-HEVC gets a small copy instead. Mark **Solve starts here** (your first turn) and
-**Solve ends here** (cube solved): only that part, plus 1.5 s before it for the cube's colours, is
-read, so inspection can't be mistaken for turns. Then type the scramble and, ideally, the moves you
-did (`//` comments are fine).
+在「求解」页选择一段单次复原的视频。视频会立刻用你自己的文件播放，同时 Cube Cam 在后台接收并生成读取用的 1080p 副本（自动校正 iPhone HDR 色彩）；不必等副本完成就可以点「分析视频」。如果浏览器无法播放手机的 HEVC 编码，会自动改用小副本。标记「复原开始于此」（第一次转动）和「复原结束于此」（魔方复原）：只读取这一段以及开始前 1.5 秒（用于读取魔方颜色），这样观察阶段不会被误判成转动。然后输入打乱公式，最好也填上你实际做的步骤（`//` 注释可以保留）。
 
-1. **With your moves** (recommended): Cube Cam reads the cube in every frame with its sticker model
-   and lines your moves up with what it sees, so every move gets a time from the video: real
-   splits, turning speed, pauses and look-ahead. It says how well the video fits your moves and
-   where it stops matching (usually a typo just before that point). Tested on two real hand-held
-   recordings with known moves: 92-95% of the stickers read fit, and the steps are placed in time
-   correctly.
+1. **填写你的步骤（推荐）**：Cube Cam 用贴纸模型逐帧读魔方，再把你的步骤与看到的状态对齐，从而给每一步标上视频时间，得到真实的分段、手速、停顿和预判质量。它会显示视频与步骤的吻合度，以及从第几步开始对不上（通常是那一步前后打错了）。在两段真实手持录像上实测：92–95% 的读数吻合，步骤时间定位正确。
 
-   You can stop typing after F2L. The OLL and PLL cases follow from the cube, so Cube Cam builds
-   the ways to finish from the algorithm list (one-look, or two-look: edges then corners for OLL,
-   corners then edges for PLL, from every starting angle), keeps those that solve the cube, and
-   picks the one the video fits best (`analysis/lastlayer.py`, `guess_last_layer` in
-   `vision/align.py`). When you type the last layer too, it is checked the same way: it must
-   solve the cube, and the video must fit it better than the algorithm-list ways. On five real
-   solves the kind of OLL (one- or two-look) was picked right every time; PLL guesses are only as
-   good as the match between your algorithms and the list, and Cube Cam says when it can't tell.
-2. **Without moves**: Cube Cam works out the moves from the video and the scramble. Two readers,
-   CubeCheck's models (below) and Cube Cam's own sticker model, read every frame, and a search
-   through all of them (`vision/wholesolve.py`) finds the turns that lead from the scramble to the
-   solved cube and says how sure it is that every one is right. On fourteen real solves every turn came
-   out right (turns of the cube; they can be written for another way of holding it). Where hands hide the
-   cube it keeps many more possibilities open. If it still can't be sure, it tries again assuming you used
-   algorithms from the algorithm list or your saved solves; such an answer always asks you to check it.
-   It takes about 2 to 5 minutes, and up to 9 for a hard solve or on a slow day. Below 85% sure it tells
-   you where to look. If that search finds nothing, an older one (`vision/decode.py`) gives its best guess.
-3. The editor shows the video, a timeline and a 3D cube that follows the moves. Pick a move to jump
-   to it; insert, replace or delete moves, or edit them all as text, then **Re-time from video**
-   (no need to upload again while the server keeps the readings).
-4. Every change is checked (**Solved state verified** when the moves solve the scramble). Set where
-   the solve starts and ends, then **Analyze this solve** opens the full analysis with the times.
+   步骤可以只写到 F2L 结束。OLL 和 PLL 的情况可以直接从魔方状态推出来，因此 Cube Cam 会从公式库组合出所有结束方式（一步法，或两步法：OLL 先棱后角、PLL 先角后棱，覆盖所有起始朝向），筛出真正能复原魔方的，再挑与视频最吻合的一种（`analysis/lastlayer.py`、`vision/align.py` 中的 `guess_last_layer`）。如果你把最后一层也写上了，它同样会被验证：必须能复原魔方，且视频吻合度要高于公式库里的做法。在 5 次真实复原中，OLL 的一步/两步法全部判断正确；PLL 的猜测取决于你的公式与公式库的匹配程度，分不清时应用会直说。
 
-Filming tips: cube held up in front of the camera, the scramble done with white on top and green in
-front, a moment still before you start; even light. Send originals (from WhatsApp as a Document),
-up to 1 GB. The original is deleted once the copy Cube Cam reads is made; the copy is deleted at the next
-server start or after 20 newer videos.
+2. **不填写步骤**：Cube Cam 仅凭视频和打乱公式推算步骤。两个读取器——CubeCheck 模型（见下）与 Cube Cam 自带贴纸模型——逐帧读取，再通过搜索（`vision/wholesolve.py`）找出从打乱到复原的转动，并给出每一步正确的把握。在 14 次真实复原中每一步都判对了（输出的是当前握法的转动，可换算成别的握法）。手挡住魔方时会保留更多可能性。如果仍不能确定，会再假设你用了公式库或历史记录里的公式重试；这种答案总会提醒你核对。大约需要 2–5 分钟，遇到难复原或机器较慢时最长可达 9 分钟。把握低于 85% 时会指出该看哪一段。若该搜索无结果，旧版搜索（`vision/decode.py`）会给出最佳猜测。
 
-**CubeCheck (optional).** Put `finder.onnx`, `refiner.onnx` and `reader-3.onnx` from
-[darshanvss/cubecheck](https://huggingface.co/darshanvss/cubecheck) (v0.3.0) in
-`backend/data/models/cubecheck/` and install `onnxruntime-directml` (Windows, uses the graphics
-card) or `onnxruntime`. Without them Cube Cam uses its own sticker model only. The models are by
-Darshan VSS under AGPL-3.0 and are not in git: if you put Cube Cam online for other people, the AGPL
-asks you to offer them its source code.
+3. 编辑器同时显示视频、时间线和跟随步骤转动的 3D 魔方。点某一步可跳到对应时间；支持插入、替换、删除，或整体按文本编辑，然后点「按视频重新计时」（只要服务器还保留着读数，就不用重新上传）。
 
-The sticker model is `backend/data/models/stickers.pt` (in git, 4.8 MB). It is trained on drawn cubes,
-then fine-tuned on frames of real solve videos whose colours were checked against the solver's typed
-moves:
+4. 每次修改都会重新校验（步骤能复原时显示「已确认复原」）。设定好复原起止点后，点「分析这次复原」即可进入带时间的完整分析。
 
-    python -m cubecam.tracking.train --steps 15000                       # drawn cubes, ~75 min on an RTX 2050
-    python -m cubecam.tracking.verified cases.json --out data/pseudo/verified.npz
-    python -m cubecam.tracking.train --steps 4000 --lr 5e-4 --init data/models/stickers.pt         --out stickers_new.pt --real data/pseudo/verified.npz --real-share 0.3   # ~20 min
+拍摄建议：魔方举在镜头前，按白顶绿前打乱，开始前静止片刻，光线均匀。发送原始文件（例如 WhatsApp 中按「文件」发送），最大 1 GB。读取副本做好后原始文件会被删除；副本会在下次启动服务器或再上传 20 个更新的视频后被删除。
 
-`cases.json` lists `{"video", "scramble", "solution"}` for each video. The checked frames show the
-person's room, so `data/pseudo/` stays out of git. Without a model, Cube Cam falls back to a reader that
-only works with the camera straight in front.
+### CubeCheck（可选，已内置下载说明）
 
-## Scan your cube with the camera
+把 [darshanvss/cubecheck](https://huggingface.co/darshanvss/cubecheck)（v0.3.0）的 `finder.onnx`、`refiner.onnx`、`reader-3.onnx` 放到 `backend/data/models/cubecheck/`，并安装 `onnxruntime-directml`（Windows，使用显卡）或 `onnxruntime`。没有这三个文件时，Cube Cam 只使用自带贴纸模型。
 
-On the Solve page press **Scan with camera** and show the six faces one by one; the scanner says
-how to hold the cube for each (white on top for the four side faces, then tip it for white and
-yellow). Each face can also be a photo (**Use a photo**), which on a phone opens the camera app.
+三个文件合计约 22 MB，可从 Hugging Face 下载；若直连返回 502，可使用镜像：
 
-- Cube Cam finds the sticker grid, reads nine colours per face, then shares the 54 stickers out
-  between the six colours using your cube's own centres, with a light correction per face.
-- If a face was held a quarter turn off, or a couple of stickers don't fit a real cube, it fixes
-  the likeliest mistake and says so. Stickers it was unsure of, or changed, are marked on the net.
-- It notices a wrong face shown (for example blue when it asked for green).
-- The live camera needs a secure page: it works on http://localhost on this computer. Opening
-  the app from a phone over the network (http://192.168…) blocks the camera; use **Use a photo**
-  there.
-- Tested on drawn test pictures (700 of 700 cubes read exactly, with uneven and coloured light,
-  blur, glare and tilt), not yet on real camera pictures.
+```powershell
+mkdir backend\data\models\cubecheck
+cd backend\data\models\cubecheck
+curl -L -o finder.onnx   https://hf-mirror.com/darshanvss/cubecheck/resolve/main/onnx/finder.onnx
+curl -L -o refiner.onnx  https://hf-mirror.com/darshanvss/cubecheck/resolve/main/onnx/refiner.onnx
+curl -L -o reader-3.onnx https://hf-mirror.com/darshanvss/cubecheck/resolve/main/onnx/reader-3.onnx
+```
 
-## Analyze a solve: how to write your moves
+对应官方地址为 `https://huggingface.co/darshanvss/cubecheck/resolve/main/onnx/<文件名>`。三个文件只用于**没有手打步骤的猜解路径**：`finder` 定位魔方 7 个可见角点，`refiner` 精修角点，`reader-3` 读取 3x3 三面 27 张贴纸的颜色及「被手挡住」概率，代码只采信置信度 ≥ 0.9 的贴纸。它和自带贴纸模型一起参与搜索，择优采用。
+
+模型由 Darshan VSS 以 **AGPL-3.0** 发布，不随 git 提交；如果把这个网站开放给其他人使用，AGPL 要求一并提供相应源码。
+
+自带贴纸模型是 `backend/data/models/stickers.pt`（随仓库提供，4.8 MB）。它先用绘制的魔方训练，再用真实复原视频中经过步骤验证的帧微调：
+
+```powershell
+python -m cubecam.tracking.train --steps 15000                       # 绘制魔方，RTX 2050 约 75 分钟
+python -m cubecam.tracking.verified cases.json --out data/pseudo/verified.npz
+python -m cubecam.tracking.train --steps 4000 --lr 5e-4 --init data/models/stickers.pt --out stickers_new.pt --real data/pseudo/verified.npz --real-share 0.3   # 约 20 分钟
+```
+
+`cases.json` 为每段视频列出 `{"video", "scramble", "solution"}`。核对过的帧包含真实房间画面，因此 `data/pseudo/` 不进 git。没有模型时，Cube Cam 会退回只适用于正对镜头的读取器；在视频路径中启用贴纸模型需设置环境变量 `CUBECAM_TRACKER=model`。
+
+## 用摄像头扫描魔方
+
+在「求解」页点「扫描魔方」，按提示逐面展示六个面（四个侧面白顶，然后翻转拍白面和黄面）。每一面也可以改用照片（**使用照片**，在手机上会打开相机应用）。
+
+- Cube Cam 找到贴纸网格，每面读取 9 个颜色，再按你魔方自己的中心色把 54 张贴纸分配到六种颜色，并逐面做轻微光照校正。
+- 如果某一面拿歪了 90°，或个别贴纸无法组成合法魔方，它会自动修正最可能的错误并告知；不确定或被修改过的贴纸会在展开图上标出。
+- 能发现拿错面的情况（例如要求绿色却展示了蓝色）。
+- 实时摄像头需要安全页面：本机 `http://localhost` 可用；从手机通过局域网（`http://192.168…`）打开时浏览器会禁用摄像头，此时请用「使用照片」。
+- 已在绘制的测试图上验证（700/700 全部读对，包含不均匀及有色光、模糊、反光和倾斜），尚未在真实摄像头照片上系统验证。
+
+## 分析自己的复原：步骤怎么写
 
 ```
-x2                                   // inspection rotations (no time needed)
-R@0.35 D'@0.56 F@0.80 ...            // a time after @ = seconds since the timer started
+x2                                   // 观察阶段的整体旋转（不需要写时间）
+R@0.35 D'@0.56 F@0.80 ...            // @ 后面是从计时开始算起的秒数
 y R@1.95 U@2.20 R'@2.45 ...
 ```
 
-- Times are optional. Without them you get steps, move counts and better ways, but no speed or pauses.
-- Smart-cube exports in milliseconds (`R@520`) are recognised.
-- Comments after `//` are ignored: the steps are found from the cube itself.
-- The thresholds behind the tips (what counts as a pause, typical split shares, …) are in
-  `backend/cubecam/analysis/feedback_rules.json`.
+- 时间可选。不写时间仍能得到阶段、步数和更优做法，但不会计算手速和停顿。
+- 智能魔方导出的毫秒时间（`R@520`）也能识别。
+- `//` 后面的注释会被忽略：阶段是从魔方状态本身推算出来的，不依赖注释内容。
+- 建议背后的阈值（什么算停顿、各阶段典型时间占比等）在 `backend/cubecam/analysis/feedback_rules.json`。
 
-## Run it
+## 环境要求与依赖安装
 
-Backend (Python 3.12), from `backend/`:
+- 后端：Python 3.12（虚拟环境 `backend/.venv`）
+- 前端：Node 24（Node 22 亦可）
+- 有 NVIDIA 显卡时建议安装 CUDA 版 PyTorch，视频解码和贴纸模型会快很多（本机 RTX 3060 实测 `torch 2.11.0+cu128` 正常）。
+
+全新环境安装：
+
+```powershell
+py -3.12 -m venv backend\.venv
+backend\.venv\Scripts\python.exe -m pip install fastapi "uvicorn[standard]" numpy pydantic pytest httpx python-multipart RubikTwoPhase opencv-python-headless scipy imageio-ffmpeg onnxruntime-directml torch
+cd frontend; npm install
+```
+
+> **注意：原版 README 的安装命令漏了 `torch`。** `cubecam/vision/wholesolve.py`、`cubecam/tracking/detect.py`、`cubecam/tracking/model.py` 都会直接 `import torch`；缺了它，基础接口看似正常，但视频整段解码和贴纸模型会失败，13 个测试会报错。
+
+在 Windows 上从 PyPI 直接装的 `torch` 通常是 CPU 版；需要显卡加速时，请单独安装与 CUDA 匹配的 wheel：
+
+```powershell
+backend\.venv\Scripts\python.exe -m pip install torch --index-url https://download.pytorch.org/whl/cu128
+```
+
+代码会自动选择 `cuda` 或 `cpu`。可选的 CubeCheck ONNX 模型按上文「CubeCheck」一节下载到 `backend/data/models/cubecheck/`。
+
+## 启动应用
+
+后端（Python 3.12），在 `backend/` 目录执行：
 
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn cubecam.api.main:app --port 8000
 ```
 
-Frontend (Node 24), from `frontend/`:
+前端，在 `frontend/` 目录执行：
 
 ```powershell
 npm run dev
 ```
 
-Open http://localhost:5173.
+打开 http://localhost:5173。前端 `/api` 请求会自动代理到 `127.0.0.1:8000`。
 
-First-time setup if the folders are fresh:
+健康检查：`GET http://127.0.0.1:8000/api/health` 返回 `{"ok":true,"optimal_ready":true}` 表示后端与最短解查表均已就绪。
+
+## 首次启动与初始化数据核对
+
+后端首次启动会在后台生成 Kociemba 最短解查找表，约 70 MB，存放在 `backend/data/tables/`，大约需要 20 分钟（只需一次）；CFOP 求解立即可用，表未就绪时「最短解」标签会提示。若这些表文件已经存在，启动加载只需几秒。
+
+可对照下表核对初始化数据是否正确：
+
+| 路径 | 是否必须 | 期望状态 |
+|---|---|---|
+| `backend/data/tables/` | 是 | 20 个 RubikTwoPhase 表文件，约 71 MB（其中 `phase1_prun` ≈ 35.2 MB、`phase2_prun` ≈ 27.9 MB）。缺文件会自动重建，请勿手动删除 |
+| `backend/data/models/stickers.pt` | 是 | 4.8 MB，随仓库提供，torch 可加载到 CPU / CUDA |
+| `backend/data/models/cubecheck/*.onnx` | 否 | 可选第二读取器，共 22 MB；缺失时退回自带贴纸模型。AGPL-3.0，已被 `.gitignore` 忽略 |
+| `backend/data/history.db` | 自动 | SQLite，`solves` 表；首次调用时自动建表，空库属正常 |
+| `backend/data/uploads/` | 临时 | 上传视频临时目录，服务器启动时清空，残留旧文件不影响正确性 |
+| `backend/.env` | 否 | 缺失即离线模式：本地公式 JSON + 本地 SQLite 历史 |
+| `backend/data/algs_cache.json` | 否 | 仅配置 Supabase 后生成；缺失时读取本地公式 JSON |
+
+公式库也可用以下命令校验完整性，正常应输出 10 个集合全部 OK（F2L 41、AF2L 41、OLL 57、PLL 21、COLL 42、WV 27、SV 27、VLS 216、OLLCP 329、ZBLL 472）：
 
 ```powershell
-py -3.12 -m venv backend\.venv
-backend\.venv\Scripts\python.exe -m pip install fastapi "uvicorn[standard]" numpy pydantic pytest httpx python-multipart RubikTwoPhase opencv-python-headless scipy imageio-ffmpeg onnxruntime-directml
-cd frontend; npm install
+backend\.venv\Scripts\python.exe -m cubecam.algs.check
 ```
 
-The first time the backend starts it builds the shortest-solution tables (about 70 MB in
-`backend/data/tables/`, roughly 20 minutes, only once). CFOP solving works straight away; the
-"Shortest" tab says when its tables are still being prepared.
+界面与解析、评分、建议文案均已内置中文，无需额外语言包。
 
-## Solve history
+## 复原历史
 
-Every analyzed solve that ends solved is saved by itself (the same solve only once; fixing its moves or
-adding its time updates it). Saved solves go to the Cube Cam Supabase project, table `public.solves`, when
-`CUBECAM_SUPABASE_SECRET` (the project's secret key) is in `backend/.env`. The table is closed to
-the publishable key, so only the backend can read or write it. A copy stays in
-`backend/data/history.db`, so the History page still works offline; solves saved offline are sent
-the next time the history is opened. Without the secret key the history stays in that file only.
+每一次最终复原成功的分析都会自动单独保存（同一复原只存一条；修改步骤或补充用时会更新原记录）。当 `backend/.env` 中设置了 `CUBECAM_SUPABASE_SECRET`（项目的 secret key）时，记录会同步到 Cube Cam Supabase 项目的 `public.solves` 表；该表对 publishable key 关闭，只有后端可读写。本地 `backend/data/history.db` 始终保留副本，因此离线时「历史」页仍可用；离线保存的记录会在下次打开历史时补传。没有 secret key 时，记录只保存在本地文件中。
 
-## Use your own algorithms
+## 使用自己的公式库
 
-OLL and PLL come from the Cube Cam Supabase project, table `public.algorithms` (one row per
-algorithm: `alg_set`, `case_id`, `name`, `case_group`, `alg`, `preferred`, `sort`, `source`).
-Put the project URL and publishable key in `backend/.env` (see `backend/.env.example`; the
-file is not in git). Edit algorithms in the Supabase table editor and restart the server.
-Each fetch is saved to `backend/data/algs_cache.json`, so Cube Cam still works offline; without
-`.env` it uses the files below. An algorithm that leaves the cube held differently (Aa-perm
-starts with `x`) gets the rotation back added at the end, so the next turns are on the right
-faces.
+OLL 和 PLL 默认来自 Cube Cam Supabase 项目的 `public.algorithms` 表（每条公式一行：`alg_set`、`case_id`、`name`、`case_group`、`alg`、`preferred`、`sort`、`source`）。把项目 URL 和 publishable key 填入 `backend/.env`（参考 `backend/.env.example`；该文件不进 git）。修改表中公式后重启服务器。每次拉取都会缓存到 `backend/data/algs_cache.json`，因此离线也能用；没有 `.env` 时使用下面这些本地文件。如果某条公式会让魔方握法发生变化（如 Aa-perm 以 `x` 开头），加载时会在末尾补回对应的整体旋转，保证后续转动作用在正确的面上。
 
-F2L, and OLL/PLL when Supabase isn't set up, live in `backend/cubecam/algs/data/`:
+F2L，以及未配置 Supabase 时的 OLL/PLL，位于 `backend/cubecam/algs/data/`：
 
-| File        | Cases | What it does                                   |
-|-------------|-------|------------------------------------------------|
-| `f2l.json`  | 41    | Insert a pair into the front-right (FR) slot    |
-| `oll.json`  | 57    | Make the top layer one colour                   |
-| `pll.json`  | 21    | Move the last-layer pieces to their places      |
+| 文件 | 情况数 | 作用 |
+|---|---|---|
+| `f2l.json` | 41 | 把一组角块和棱块插入右前（FR）槽位 |
+| `oll.json` | 57 | 把顶层变成同一种颜色 |
+| `pll.json` | 21 | 把最后一层的块归位 |
 
-Each case looks like this:
+每条情况格式如下：
 
 ```json
 { "id": "OLL 27", "name": "Sune", "group": "Edges oriented (OCLL)",
   "algs": ["R U R' U R U2 R'", "y' R' U2 R U R' U R"], "preferred": 0 }
 ```
 
-- `algs` can hold several algorithms; `preferred` (0-based) is the one the solver shows.
-  The others are still recognised later when your own solves are analysed.
-- You never describe what a case looks like: the app works that out from the algorithm.
-  Any correct algorithm is recognised, with any AUF.
-- F2L algorithms are written for the front-right slot. Front-left versions are mirrored
-  automatically. Add `"slot": "FL"` (or `BR`/`BL`) if you write one for another slot.
+- `algs` 可放多条公式；`preferred`（从 0 开始）是求解器展示的那一条，其余在分析你自己的复原时仍会被识别。
+- 不需要手写“情况长什么样”：应用会从公式本身推算。任意正确公式、任意顶层预转（AUF）都能被识别。
+- F2L 公式按右前槽位书写，左侧槽位自动镜像；若要为其他槽位写公式，加上 `"slot": "FL"`（或 `BR` / `BL`）。
 
-After editing, check the library:
+改完后用下面的命令检查公式库：
 
 ```powershell
 backend\.venv\Scripts\python.exe -m cubecam.algs.check
 ```
 
-It reports coverage against every possible position (F2L 149, OLL 216, PLL 288),
-algorithms that break F2L, and two ids that solve the same case. If an F2L case is missing,
-the solver still finds a solution by search and says so in the step text.
-`--fill-f2l` regroups F2L algorithms into one entry per case and fills gaps by search.
+它会报告对全部可能位置的覆盖率（F2L 149、OLL 216、PLL 288）、破坏 F2L 的公式，以及解得同一情况的两个编号。若某个 F2L 情况缺失，求解器仍会通过搜索找出解法，并在步骤说明中注明。`--fill-f2l` 会把 F2L 公式按情况重新分组，并用搜索补齐空缺。
 
-## Tests
+## 测试
 
 ```powershell
-cd backend; .\.venv\Scripts\python.exe -m pytest -q
+cd backend; .\.venv\Scripts\python.exe -m pytest tests -q
 ```
 
-## Layout
+**必须显式指定 `tests`**：直接运行 `pytest -q` 会把 `research/` 下的实验脚本误当成测试收集（如 `research/dot_test.py` 会读取 `sys.argv[1]` 导致收集失败）。全量约 2–3 分钟，其中视频解码与贴纸模型测试依赖 `torch`。
+
+## 目录结构
 
 ```
-backend/cubecam/cube/       cube model, notation, validation, rotations
-backend/cubecam/solvers/    shortest (two-phase) and CFOP (cross, f2l, ll, solver)
-backend/cubecam/algs/       algorithm files, library loader, checker
-backend/cubecam/analysis/   solve analysis: parse, phases, coach (tips + score), example
-backend/cubecam/tracking/   sticker model: practice pictures, model, training, detection, faces
-backend/cubecam/vision/     camera scan: faces (find the grid, read colours, top face), colors
-                            (classify, repair), synth (drawn test pictures)
-                            solve video: wholesolve (the moves from every frame), video (frames -> observations), tracker (beam search for
-                            the moves), jobs (background analysis, checking edits), render3d
-                            (drawn test videos), align (time typed moves), joint (experimental hand-held tracker)
-backend/cubecam/api/        FastAPI routes
-frontend/src/               React app (net editor, camera scanner, 3D player via cubing.js, solution view)
+backend/cubecam/cube/       魔方模型、转动记号、合法性校验、整体旋转
+backend/cubecam/solvers/    最短解（两阶段）与 CFOP（cross、f2l、ll、solver）
+backend/cubecam/algs/       公式文件、公式库加载器、检查器
+backend/cubecam/analysis/   复原分析：解析、分阶段、教练建议与评分、示例
+backend/cubecam/tracking/   贴纸模型：练习图、模型、训练、检测、三维面构建
+backend/cubecam/vision/     摄像头扫描：faces（找网格、读颜色、顶面）、colors
+                            （分类、修复）、synth（绘制测试图）
+                            复原视频：wholesolve（逐帧解码）、video（逐帧读数）、
+                            tracker（束搜索）、jobs（后台任务与编辑校验）、
+                            render3d（绘制测试视频）、align（对齐手打步骤）、
+                            joint（实验性手持跟踪器）
+backend/cubecam/api/        FastAPI 路由
+backend/data/               运行时数据（tables、models、uploads、history.db）
+backend/tests/              pytest 测试
+backend/research/           历史实验脚本与日志（不属于应用）
+frontend/src/               React 应用（展开图编辑器、摄像头扫描、cubing.js 3D 播放器、解法与分析视图）
+AGENTS.md                   面向开发者与 AI Agent 的项目说明
 ```
 
-## License
+## 许可证
 
-This project is licensed under **MIT + NO CLAUDE License (MITNC-1.0)**,
-`SPDX-License-Identifier: LicenseRef-MITNC-1.0` — see [LICENSE](LICENSE).
+本项目采用 **MIT + NO CLAUDE License (MITNC-1.0)**，`SPDX-License-Identifier: LicenseRef-MITNC-1.0`，详见 [LICENSE](LICENSE)。
 
-It is a source-available, MIT-style license: free to use, modify, sell and redistribute for
-everyone except the excluded parties defined in Section 2 (Anthropic, PBC and its affiliates,
-personnel acting for them, and Claude / Claude Code / ClaudeBot crawlers and pipelines).
-It is **not** an OSI-approved open-source license because it excludes specific parties.
+这是一份 source-available 的 MIT 式许可：除第 2 条定义的排除对象（Anthropic, PBC 及其关联方、代表其行事的员工，以及 Claude / Claude Code / ClaudeBot 等爬虫与流水线）之外，任何人都可以自由使用、修改、销售和再分发。因包含针对特定主体的限制，它**不是** OSI 认可的开源许可证。
 
-`MITNC-1.0` applies only to the original work of this repository. Third-party dependencies and
-optional models keep their own licences — in particular the optional CubeCheck ONNX models in
-`backend/data/models/cubecheck/` are **AGPL-3.0** and are not covered by this license. To change
-the copyright holder line, replace `Copyright (c) 2026 Cube Cam contributors` in `LICENSE`.
+`MITNC-1.0` 只适用于本仓库的原创内容。第三方依赖和可选模型仍遵守各自许可——特别是 `backend/data/models/cubecheck/` 中的 CubeCheck ONNX 模型为 **AGPL-3.0**，不受本许可证覆盖。如需更换版权持有人，修改 `LICENSE` 中的 `Copyright (c) 2026 Cube Cam contributors` 一行即可。
