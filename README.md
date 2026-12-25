@@ -1,5 +1,7 @@
 # Cube Cam
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/v1.1/versions/MITNC-1.0/LICENSE)
+
 A 3x3 Rubik's cube coach. Scan your cube with the camera, enter its colours by hand, or type a
 scramble, and get:
 
@@ -212,3 +214,18 @@ backend/cubecam/vision/     camera scan: faces (find the grid, read colours, top
 backend/cubecam/api/        FastAPI routes
 frontend/src/               React app (net editor, camera scanner, 3D player via cubing.js, solution view)
 ```
+
+## License
+
+This project is licensed under **MIT + NO CLAUDE License (MITNC-1.0)**,
+`SPDX-License-Identifier: LicenseRef-MITNC-1.0` — see [LICENSE](LICENSE).
+
+It is a source-available, MIT-style license: free to use, modify, sell and redistribute for
+everyone except the excluded parties defined in Section 2 (Anthropic, PBC and its affiliates,
+personnel acting for them, and Claude / Claude Code / ClaudeBot crawlers and pipelines).
+It is **not** an OSI-approved open-source license because it excludes specific parties.
+
+`MITNC-1.0` applies only to the original work of this repository. Third-party dependencies and
+optional models keep their own licences — in particular the optional CubeCheck ONNX models in
+`backend/data/models/cubecheck/` are **AGPL-3.0** and are not covered by this license. To change
+the copyright holder line, replace `Copyright (c) 2026 Cube Cam contributors` in `LICENSE`.
