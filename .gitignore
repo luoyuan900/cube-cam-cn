@@ -19,3 +19,4 @@ backend/.venv-hands/
 backend/research/external/
 
 .workbuddy/
+.claude/
