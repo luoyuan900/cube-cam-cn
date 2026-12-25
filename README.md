@@ -137,6 +137,34 @@ npm run dev
 
 首次运行若提示执行策略限制，可用 `powershell -ExecutionPolicy Bypass -File .\start-cubecam.ps1`。
 
+### 局域网 HTTPS（让手机能用实时摄像头）
+
+浏览器只允许在 HTTPS 或 `localhost` 下调用摄像头。Let's Encrypt 等免费公共证书不给 `192.168.x.x` 这类局域网 IP 签发，因此这里用本地自签证书（mkcert）：
+
+```powershell
+.\start-cubecam.ps1 -Https
+```
+
+然后访问 `https://192.168.3.185:5173`（电脑本机也可访问 `https://localhost:5173`）。后端仍走 HTTP 的 `127.0.0.1:8000`，由 Vite 代理转发，所以只有前端需要 HTTPS。
+
+本机已安装 `mkcert`（`C:\Users\luo\.local\bin\mkcert.exe`）并执行过 `mkcert -install`，证书放在被 `.gitignore` 忽略的 `certs/` 目录：
+
+- `certs/dev-cert.pem`、`certs/dev-key.pem`：覆盖 `localhost`、`127.0.0.1`、`::1`、`192.168.3.185`，有效期至 2029-03-26；
+- `certs/rootCA.pem`：本地根证书，需要装到手机上才能让手机信任 HTTPS。
+
+手机安装根证书（只需一次）：
+
+- **Android**：把 `certs/rootCA.pem` 传到手机，打开「设置 → 安全 → 加密与凭据 → 安装证书 → CA 证书」选择该文件；
+- **iOS**：用 Safari 打开/共享 `certs/rootCA.pem` 安装描述文件，再到「设置 → 通用 → 关于本机 → 证书信任设置」中对该根证书开启「完全信任」。
+
+装好后手机打开 `https://192.168.3.185:5173` 即可使用包括实时摄像头在内的全部功能。若电脑的局域网 IP 变了，重新签发站点证书即可（根证书不用重装）：
+
+```powershell
+mkcert -cert-file certs\dev-cert.pem -key-file certs\dev-key.pem localhost 127.0.0.1 ::1 <新的局域网IP>
+```
+
+自签证书仅适用于你自己信任的设备，不适合公开发布到互联网。
+
 ## 首次启动与初始化数据核对
 
 后端首次启动会在后台生成 Kociemba 最短解查找表，约 70 MB，存放在 `backend/data/tables/`，大约需要 20 分钟（只需一次）；CFOP 求解立即可用，表未就绪时「最短解」标签会提示。若这些表文件已经存在，启动加载只需几秒。

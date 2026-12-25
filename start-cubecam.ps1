@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [switch]$LocalOnly,
-    [switch]$Stop
+    [switch]$Stop,
+    [switch]$Https
 )
 
 $ErrorActionPreference = 'Stop'
@@ -10,6 +11,16 @@ $backend = Join-Path $root 'backend'
 $frontend = Join-Path $root 'frontend'
 $py = Join-Path $backend '.venv\Scripts\python.exe'
 $hostArg = if ($LocalOnly) { '127.0.0.1' } else { '0.0.0.0' }
+$scheme = if ($Https) { 'https' } else { 'http' }
+
+if ($Https) {
+    foreach ($f in @('dev-cert.pem', 'dev-key.pem')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $root "certs\$f"))) {
+            throw "Missing certs\$f. Run: mkcert -cert-file certs\dev-cert.pem -key-file certs\dev-key.pem localhost 127.0.0.1 ::1 <your-LAN-IP>"
+        }
+    }
+}
+$env:CUBECAM_HTTPS = if ($Https) { '1' } else { $null }
 
 function Get-ProjectListeners {
     $found = @()
@@ -70,14 +81,18 @@ Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoExit', '-Command', 
 
 Write-Host ''
 Write-Host "Backend:  http://$hostArg`:8000"
-Write-Host "Frontend: http://$hostArg`:5173"
+Write-Host "Frontend: $scheme`://$hostArg`:5173"
 if (-not $LocalOnly) {
     $ip = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object {
         $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' -and $_.IPAddress -ne '0.0.0.0'
     } | Select-Object -First 1).IPAddress
     if ($ip) {
-        Write-Host "Phone (same Wi-Fi): http://$ip`:5173"
-        Write-Host 'Note: live camera needs HTTPS; on http LAN use "Use a photo".'
+        Write-Host "Phone (same Wi-Fi): $scheme`://$ip`:5173"
+        if ($Https) {
+            Write-Host "Install certs\rootCA.pem on the phone first to trust this HTTPS certificate."
+        } else {
+            Write-Host 'Note: live camera needs HTTPS; on http LAN use "Use a photo".'
+        }
     }
 }
 Write-Host 'Close the two windows, or run .\start-cubecam.ps1 -Stop, to shut down.'
