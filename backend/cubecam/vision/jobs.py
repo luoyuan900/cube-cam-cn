@@ -184,7 +184,7 @@ def _convert(src: str, out: str, ways: list[tuple[list[str], str]], encoder: lis
 
     ff = _ffmpeg()
     if ff is None:
-        raise RuntimeError("the video converter (imageio-ffmpeg) isn't installed")
+        raise RuntimeError("没有安装视频转换组件（imageio-ffmpeg）")
     error = ""
     for options, vf in ways:
         cmd = [ff, "-hide_banner", "-loglevel", "error", "-y", *options, "-i", src, "-vf", vf,
@@ -233,7 +233,7 @@ def _make_preview(up: Upload) -> None:
         with up.lock:  # the quick copy may still be reading the original
             _remove(up.path)
     except Exception as exc:
-        up.status, up.error = "error", f"The video couldn't be prepared ({exc})."
+        up.status, up.error = "error", f"视频准备失败（{exc}）。"
     finally:
         up.finished.set()
 
@@ -289,12 +289,12 @@ def _prepared(job: Job) -> str:
     """The copy of the job's upload, once it is made."""
     up = UPLOADS_DONE.get(job.upload_id)
     if up is None:
-        raise VideoError("That video is no longer on the server. Upload it again.")
+        raise VideoError("这个视频已不在服务器上，请重新上传。")
     if not up.finished.is_set():
         job.status = "preparing"
         up.finished.wait()
     if up.status != "ready" or not up.preview:
-        raise VideoError(up.error or "The video couldn't be prepared.")
+        raise VideoError(up.error or "视频准备失败。")
     return up.preview
 
 
@@ -314,7 +314,7 @@ def _run(job: Job, path: str | None) -> None:
         job.status, job.error = "error", str(exc)
     except Exception as exc:  # pragma: no cover - unexpected decoder trouble
         log.exception("video job failed")
-        what = "The video couldn't be read" if job.status == "reading" else "Working out the moves failed"
+        what = "视频读取失败" if job.status == "reading" else "推算步骤失败"
         job.status, job.error = "error", f"{what} ({type(exc).__name__})."
     finally:
         if not job.upload_id:  # a prepared upload's copy stays for the editor
@@ -445,13 +445,13 @@ def _package(job: Job, d, fit: float | None, upright: str = "") -> dict:
     warnings = []
     # a whole solve that fits from the scramble to solved shows the scramble is right, however badly the start was read
     if fit is not None and fit < SCRAMBLE_FITS and (d.sure or 0.0) < SURE:
-        warnings.append("The cube at the start of the video doesn't look like this scramble. Check the scramble you typed.")
+        warnings.append("视频开头的魔方看起来和这个打乱公式对不上。请检查填写的打乱公式。")
     if not d.joined:
-        where = "" if d.gap is None else f" Moves around {d.gap:.1f} s are the least certain."
-        warnings.append(f"Cube Cam couldn't follow the whole solve: these moves don't end with a solved cube, and some are missing or wrong.{where}")
+        where = "" if d.gap is None else f" 约第 {d.gap:.1f} 秒附近的步骤最不确定。"
+        warnings.append(f"Cube Cam 没能还原整段复原过程：这些步骤做完后魔方没有复原，说明有漏掉或判错的转动。{where}")
     elif d.sure is not None and d.sure < SURE:
-        where = "" if d.gap is None else f" It is least sure around {d.gap:.1f} s: check the moves there."
-        warnings.append(f"These moves solve the cube, but Cube Cam is only {d.sure:.0%} sure that every one is what you did.{where}")
+        where = "" if d.gap is None else f" 约第 {d.gap:.1f} 秒附近最不确定，请重点核对该处。"
+        warnings.append(f"这些步骤能把魔方复原，但 Cube Cam 只有 {d.sure:.0%} 的把握确认每一步都是你做的。{where}")
     moves = write(d)
     moves = [(r, moves[0][1], moves[0][2]) for r in upright.split()] + moves if moves else []
     return {**_guess(job, moves, d.joined, False, d.views, warnings), "sure": d.sure}

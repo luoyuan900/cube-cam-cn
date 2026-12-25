@@ -126,7 +126,7 @@ def random_scramble(length: int = 20):
 def solve_optimal(body: SolveIn):
     cube = _check(body.facelets)
     if not optimal.is_ready():
-        raise HTTPException(503, detail={"errors": ["The shortest-solution tables are still being prepared (first start only). Try again in a few minutes."]})
+        raise HTTPException(503, detail={"errors": ["最短解查找表还在准备中（只在首次启动时需要）。请过几分钟再试。"]})
     if cube.is_solved():
         return {"moves": [], "length": 0, "setup": "", "exact_colors": True}
     moves = optimal.solve_optimal(cube.relative(), timeout=body.optimal_timeout)
@@ -139,7 +139,7 @@ def solve_cfop_route(body: SolveIn):
     cube = _check(body.facelets)
     cc = body.cross_color
     if cc not in (None, "best") and cc not in cube.center_colors().values():
-        raise HTTPException(422, detail={"errors": [f"No centre has colour {cc!r}."]})
+        raise HTTPException(422, detail={"errors": [f"没有中心块是颜色 {cc!r}。"]})
     if cube.is_solved():
         return {"steps": [], "moves": [], "total_moves": 0, "total_rotations": 0, "setup": "",
                 "exact_colors": True, "cross_color": cc}
@@ -227,7 +227,7 @@ def history_save(body: HistoryIn):
     except (AnalysisError, ParseError) as exc:
         raise HTTPException(422, detail={"errors": [str(exc)]})
     if not a["summary"]["solved"]:
-        raise HTTPException(422, detail={"errors": ["Only solves that end solved can be saved. Check the moves first."]})
+        raise HTTPException(422, detail={"errors": ["只有能复原魔方的步骤才可以保存。请先检查步骤。"]})
     try:
         return history.save(body.scramble, body.solution, body.total_time, body.source, a, body.replace)
     except history.StoreError as exc:
@@ -240,7 +240,7 @@ def history_get(solve_id: int):
 
     s = history.get(solve_id)
     if s is None:
-        raise HTTPException(404, detail={"errors": ["That saved solve doesn't exist any more."]})
+        raise HTTPException(404, detail={"errors": ["这条保存的记录已经不存在了。"]})
     return s
 
 
@@ -253,7 +253,7 @@ def history_delete(solve_id: int):
     except history.StoreError as exc:
         raise HTTPException(503, detail={"errors": [str(exc)]})
     if not gone:
-        raise HTTPException(404, detail={"errors": ["That saved solve doesn't exist any more."]})
+        raise HTTPException(404, detail={"errors": ["这条保存的记录已经不存在了。"]})
     return {"deleted": solve_id}
 
 
@@ -280,15 +280,15 @@ async def scan_face(image: UploadFile = File(...), mode: str = Form("guide")):
 
     data = await image.read(MAX_IMAGE_BYTES + 1)
     if len(data) > MAX_IMAGE_BYTES:
-        raise HTTPException(413, detail={"errors": ["That picture is too large (over 12 MB). Use a smaller one."]})
+        raise HTTPException(413, detail={"errors": ["图片太大了（超过 12 MB），请换一张小一点的。"]})
     img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR) if data else None
     if img is None:
-        raise HTTPException(422, detail={"errors": ["Cube Cam can't open that file. Use a JPEG or PNG picture."]})
+        raise HTTPException(422, detail={"errors": ["Cube Cam 打不开这个文件，请使用 JPEG 或 PNG 图片。"]})
     r = read_face(img, guide=mode != "photo")
     if r is None:
         raise HTTPException(
             422,
-            detail={"errors": ["Cube Cam couldn't find a cube face in that photo. Take it straight on, with the face filling most of the picture."]},
+            detail={"errors": ["Cube Cam 在这张照片里找不到魔方的一面。请正对着拍，让这一面占满画面的大部分。"]},
         )
     return asdict(r)
 
@@ -300,7 +300,7 @@ def scan_classify(body: ScanClassifyIn):
 
     bad = [f for f in body.faces if f not in "URFDLB" or len(f) != 1]
     if bad:
-        raise HTTPException(422, detail={"errors": [f"Unknown face {bad[0]!r}; use U R F D L B."]})
+        raise HTTPException(422, detail={"errors": [f"未知的面 {bad[0]!r}，请使用 U R F D L B。"]})
     try:
         return asdict(classify(body.faces))
     except ValueError as exc:
@@ -321,7 +321,7 @@ async def _save_video(video: UploadFile) -> str:
 
     ext = os.path.splitext(video.filename or "")[1].lower() or ".mp4"
     if ext not in VIDEO_EXT:
-        raise HTTPException(422, detail={"errors": ["Use an MP4, MOV or WebM video."]})
+        raise HTTPException(422, detail={"errors": ["请使用 MP4、MOV 或 WebM 视频。"]})
     path = jobs.new_upload_path(ext)
     size = 0
     with open(path, "wb") as f:
@@ -330,7 +330,7 @@ async def _save_video(video: UploadFile) -> str:
             if size > MAX_VIDEO_BYTES:
                 f.close()
                 os.remove(path)
-                raise HTTPException(413, detail={"errors": ["That video is over 1 GB. Trim it to the solve, or record at a lower resolution."]})
+                raise HTTPException(413, detail={"errors": ["视频超过 1 GB 了。请剪到只保留复原部分，或者用更低分辨率录制。"]})
             f.write(chunk)
     return path
 
@@ -351,7 +351,7 @@ def _upload(upload_id: str):
 
     up = jobs.UPLOADS_DONE.get(upload_id)
     if up is None:
-        raise HTTPException(404, detail={"errors": ["That video is no longer on the server. Upload it again."]})
+        raise HTTPException(404, detail={"errors": ["这个视频已不在服务器上，请重新上传。"]})
     return up
 
 
@@ -367,7 +367,7 @@ def video_prepare_file(upload_id: str):
 
     up = _upload(upload_id)
     if up.status != "ready" or not up.preview:
-        raise HTTPException(409, detail={"errors": ["The video is still being prepared."]})
+        raise HTTPException(409, detail={"errors": ["视频还在准备中，请稍等。"]})
     return FileResponse(up.preview, media_type="video/mp4")
 
 
@@ -382,7 +382,7 @@ def video_quick_file(upload_id: str):
     try:
         return FileResponse(jobs.quick_copy(up), media_type="video/mp4")
     except Exception as exc:
-        raise HTTPException(422, detail={"errors": [f"The video couldn't be prepared ({exc})."]})
+        raise HTTPException(422, detail={"errors": [f"视频准备失败（{exc}）。"]})
 
 
 @app.post("/api/video")
@@ -405,25 +405,25 @@ async def video_upload(
     try:
         parse(scramble)
     except ValueError as exc:
-        raise HTTPException(422, detail={"errors": [f"The scramble can't be read: {exc}"]})
+        raise HTTPException(422, detail={"errors": [f"无法识别打乱公式：{exc}"]})
     if not scramble.strip():
-        raise HTTPException(422, detail={"errors": ["Type the scramble you used for this solve."]})
+        raise HTTPException(422, detail={"errors": ["请填写这次复原用的打乱公式。"]})
     if start is not None and end is not None and end <= start:
-        raise HTTPException(422, detail={"errors": ["The solve has to end after it starts. Mark the start and end again."]})
+        raise HTTPException(422, detail={"errors": ["复原结束时间必须晚于开始时间，请重新标记起点和终点。"]})
     solution = " ".join(line.split("//")[0] for line in solution.splitlines())
     if solution.strip():
         try:
             parse(solution)
         except ValueError as exc:
-            raise HTTPException(422, detail={"errors": [f"Your moves can't be read: {exc}"]})
+            raise HTTPException(422, detail={"errors": [f"无法识别你的步骤：{exc}"]})
     if upload_id:
         up = _upload(upload_id)
         if up.status == "error":
-            raise HTTPException(422, detail={"errors": [up.error or "The video couldn't be prepared."]})
+            raise HTTPException(422, detail={"errors": [up.error or "视频准备失败。"]})
         job = jobs.start(None, scramble, solution.strip() or None, start, end, upload_id=up.id)
         return {"id": job.id}
     if video is None:
-        raise HTTPException(422, detail={"errors": ["Choose a video of your solve."]})
+        raise HTTPException(422, detail={"errors": ["请选择这次复原的视频。"]})
     path = await _save_video(video)
     job = jobs.start(path, scramble, solution.strip() or None, start, end)
     return {"id": job.id}
@@ -435,7 +435,7 @@ def video_status(job_id: str):
 
     job = jobs.JOBS.get(job_id)
     if job is None:
-        raise HTTPException(404, detail={"errors": ["That analysis isn't here any more (the server may have restarted). Upload the video again."]})
+        raise HTTPException(404, detail={"errors": ["这条分析结果已经不在了（服务器可能重启过），请重新上传视频。"]})
     progress = job.progress
     if job.status == "preparing" and (up := jobs.UPLOADS_DONE.get(job.upload_id)):
         progress = round(up.progress, 3)
@@ -454,7 +454,7 @@ def video_retime(job_id: str, body: RetimeIn):
 
     job = jobs.JOBS.get(job_id)
     if job is None or job.scan is None:
-        raise HTTPException(404, detail={"errors": ["That video's readings aren't here any more (the server may have restarted). Upload the video again."]})
+        raise HTTPException(404, detail={"errors": ["这个视频的读数已经不在了（服务器可能重启过），请重新上传视频。"]})
     try:
         parse(" ".join(line.split("//")[0] for line in body.solution.splitlines()))
         return jobs.timed_result(job, body.solution)

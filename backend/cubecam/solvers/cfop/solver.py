@@ -18,7 +18,7 @@ from .cross import solve_cross
 from .f2l import F2LStep, solve_f2l
 from .ll import solve_oll, solve_pll
 
-SLOT_WORDS = {"FR": "front-right", "FL": "front-left"}
+SLOT_WORDS = {"FR": "右前", "FL": "左前", "BR": "右后", "BL": "左后"}
 
 
 @dataclass
@@ -120,11 +120,11 @@ def solve_cfop(cube: Cube, cross_color: str | None = None, lib: Library | None =
     cc = held.center_colors()
     d, f = _name(cc["D"]), _name(cc["F"])
     if inspection:
-        sol.steps.append(_step("inspection", "Inspection", inspection.split(),
-                               f"Hold the cube with {d} on the bottom and {f} in front.", "full"))
+        sol.steps.append(_step("inspection", "观察", inspection.split(),
+                               f"把魔方拿成{d}朝下、{f}朝前。", "full"))
     sol.steps.append(_step(
-        "cross", "Cross", list(cross),
-        f"Solve the {d} cross on the bottom: {len(cross)} moves." if cross else f"The {d} cross is already solved.",
+        "cross", "十字", list(cross),
+        f"在底面做好{d}十字：{len(cross)} 步。" if cross else f"{d}十字已经做好了。",
         "Cross"))
 
     state = held.move(cross) if cross else held
@@ -134,21 +134,20 @@ def solve_cfop(cube: Cube, cross_color: str | None = None, lib: Library | None =
         cc = state.center_colors()
         a, b = sorted(_name(c) for c in st.slot_colours)
         if st.kind == "extract":
-            text = f"Take the {a}-{b} pieces out of their slot so they can be paired."
-            title = "F2L: free a piece"
+            text = f"先把 {a}-{b} 这一组从槽位里取出来，才能重新配对。"
+            title = "F2L：取出一组"
         else:
             pair_no += 1
-            title = f"F2L pair {pair_no}"
+            title = f"F2L 第{pair_no}组"
             where = SLOT_WORDS.get(st.slot, st.slot)
-            text = f"Pair the {_name(cc['D'])}-{a}-{b} corner with the {a}-{b} edge and insert it"
-            text += f" into the {where} slot"
+            text = f"把 {_name(cc['D'])}-{a}-{b} 角块和 {a}-{b} 棱块配好，插入{where}槽"
             if st.rotation:
-                text += f" (rotate {st.rotation} first)"
-            text += "."
+                text += f"（先整体转动 {st.rotation}）"
+            text += "。"
             if st.case_id:
-                text += f" Case {st.case_id}" + (" (left-hand mirror)." if st.mirrored else ".")
+                text += f" 情况 {st.case_id}" + ("（左手镜像）。" if st.mirrored else "。")
             elif st.source == "search":
-                text += " (Found by search: this case is not in your algorithm list yet.)"
+                text += "（由搜索得出：公式库里还没有这个情况。）"
         sol.steps.append(_step("f2l", title, st.moves, text, "F2L",
                                case_id=st.case_id, case_name=st.case_name, source=st.source,
                                pair_colors=sorted(st.slot_colours)))
@@ -156,25 +155,25 @@ def solve_cfop(cube: Cube, cross_color: str | None = None, lib: Library | None =
 
     top = _name(state.center_colors()["U"])
     if oll is None:
-        sol.steps.append(_step("oll", "OLL skip", [], f"The top is already all {top}: OLL skip!", "OLL"))
+        sol.steps.append(_step("oll", "OLL 跳步", [], f"顶面已经全是{top}：OLL 跳步！", "OLL"))
     else:
         sol.steps.append(_step("oll", oll.case.id, oll_moves,
-                               f"{oll.case.id} ({oll.case.name}): make the whole top {top}.", "OLL",
+                               f"{oll.case.id}（{oll.case.name}）：把整个顶面变成{top}。", "OLL",
                                case_id=oll.case.id, case_name=oll.case.name))
     state = state.move(oll_moves) if oll_moves else state
     if pll is None and not pll_moves:
         if auf:
-            sol.steps.append(_step("pll", "PLL skip", [], "The last layer is already permuted: PLL skip!", "PLL"))
+            sol.steps.append(_step("pll", "PLL 跳步", [], "最后一层的位置已经对了：PLL 跳步！", "PLL"))
     else:
         sol.steps.append(_step("pll", pll.case.name, pll_moves,
-                               f"{pll.case.name}: move the last-layer pieces to their places.", "PLL",
+                               f"{pll.case.name}：把最后一层的块归位。", "PLL",
                                case_id=pll.case.id, case_name=pll.case.name))
     if auf:
-        sol.steps.append(_step("auf", "AUF", auf, f"Turn the top layer {auf[0]} to finish.", "full"))
+        sol.steps.append(_step("auf", "调整顶层", auf, f"把顶层转动 {auf[0]} 来收尾。", "full"))
 
     sol.total_moves = sum(s.move_count for s in sol.steps if s.phase != "inspection")
     sol.total_rotations = sum(s.rotations for s in sol.steps if s.phase != "inspection")
     final = cube.move(sol.moves) if sol.moves else cube
-    assert final.is_solved(), "internal error: CFOP solution does not solve the cube"
+    assert final.is_solved(), "内部错误：CFOP 解法没有还原魔方"
     sol.time_ms = int((time.perf_counter() - t0) * 1000)
     return sol

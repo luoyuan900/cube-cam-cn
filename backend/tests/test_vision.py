@@ -64,7 +64,7 @@ def test_face_held_a_quarter_turn_off_is_turned_back():
     s = scrambled(42)
     res = classify(read_cube(s, np.random.default_rng(42), turn={"U": 1}))
     assert res.valid and res.facelets == s
-    assert res.repaired and any("white face" in n for n in res.notes)
+    assert res.repaired and any("白色面" in n for n in res.notes)
 
 
 def test_partial_scan_gives_a_preview():
@@ -81,7 +81,7 @@ def test_wrong_face_shown_is_noticed():
     faces = read_cube(s, np.random.default_rng(4))
     faces["F"], faces["B"] = faces["B"], faces["F"]  # showed blue when asked for green
     res = classify(faces)
-    assert any("green face" in n for n in res.notes)
+    assert any("绿色面" in n for n in res.notes)
 
 
 client = TestClient(app)

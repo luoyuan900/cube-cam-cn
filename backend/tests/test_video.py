@@ -232,7 +232,7 @@ def test_every_last_layer_option_solves_the_cube():
         assert opts, seed
         assert all(after.move(o.moves).is_solved() for o in opts)
         labels = {o.label for o in opts}
-        assert any("one-look" in lab for lab in labels)
+        assert any("一步法" in lab for lab in labels)
 
 
 def test_last_layer_is_filled_in_and_checked_against_the_video():

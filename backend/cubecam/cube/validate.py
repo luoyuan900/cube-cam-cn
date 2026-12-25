@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 from .model import CENTERS, COLOR_NAMES, FACES, Cube, cubies
 
-FACE_NAMES = {"U": "top (U)", "R": "right (R)", "F": "front (F)", "D": "bottom (D)", "L": "left (L)", "B": "back (B)"}
+FACE_NAMES = {"U": "顶面 (U)", "R": "右面 (R)", "F": "前面 (F)", "D": "底面 (D)", "L": "左面 (L)", "B": "后面 (B)"}
 
 
 @dataclass
@@ -18,11 +18,11 @@ class ValidationResult:
     bad_stickers: list[int] = field(default_factory=list)
 
 
-_WORD = {"U": "top", "D": "bottom", "F": "front", "B": "back", "R": "right", "L": "left"}
+_WORD = {"U": "顶", "D": "底", "F": "前", "B": "后", "R": "右", "L": "左"}
 
 
 def piece_words(code: str) -> str:
-    """'URF' -> 'top-front-right', 'FL' -> 'front-left'."""
+    """'URF' -> '顶-前-右', 'FL' -> '前-左'."""
     order = "UDFBRL"
     return "-".join(_WORD[c] for c in sorted(code, key=order.index))
 
@@ -30,7 +30,11 @@ def piece_words(code: str) -> str:
 def _humanize(msg: str) -> str:
     import re
 
-    return re.sub(r"\b(corner|edge) ([URFDLB]{2,3})\b", lambda m: f"{piece_words(m.group(2))} {m.group(1)}", msg)
+    return re.sub(
+        r"(角块|棱块) ([URFDLB]{2,3})",
+        lambda m: f"{piece_words(m.group(2))} 位置的{m.group(1)}",
+        msg,
+    )
 
 
 def _color_name(c: str) -> str:
@@ -58,28 +62,28 @@ def validate(facelets: str) -> ValidationResult:
     errors: list[str] = []
     bad: list[int] = []
     if len(facelets) != 54:
-        return ValidationResult(False, [f"Expected 54 stickers, got {len(facelets)}."])
+        return ValidationResult(False, [f"需要 54 张贴纸，实际收到 {len(facelets)} 张。"])
 
     if "?" in facelets or "." in facelets:
         missing = [i for i, c in enumerate(facelets) if c in "?."]
-        return ValidationResult(False, [f"{len(missing)} sticker(s) still have no colour."], missing)
+        return ValidationResult(False, [f"还有 {len(missing)} 张贴纸没有颜色。"], missing)
 
     centers = [facelets[CENTERS[f]] for f in FACES]
     if len(set(centers)) != 6:
         dup = [c for c, n in Counter(centers).items() if n > 1]
         return ValidationResult(
             False,
-            [f"Every centre must be a different colour; {', '.join(_color_name(c) for c in dup)} appears on more than one centre."],
+            [f"六个中心块必须是不同颜色；{', '.join(_color_name(c) for c in dup)} 出现了不止一个中心。"],
             [CENTERS[f] for f in FACES if facelets[CENTERS[f]] in dup],
         )
 
     counts = Counter(facelets)
     for c, n in sorted(counts.items()):
         if c not in centers:
-            errors.append(f"{_color_name(c)} is not the colour of any centre.")
+            errors.append(f"{_color_name(c)}不是任何中心块的颜色。")
             bad += [i for i, x in enumerate(facelets) if x == c]
         elif n != 9:
-            errors.append(f"There are {n} {_color_name(c)} stickers; there must be exactly 9.")
+            errors.append(f"{_color_name(c)}贴纸有 {n} 张，必须正好 9 张。")
     if errors:
         return ValidationResult(False, errors, bad)
 
@@ -95,16 +99,16 @@ def validate(facelets: str) -> ValidationResult:
             if f" {name} " in f" {msg} ":
                 bad += list(fl)
                 break
-        return ValidationResult(False, [f"The {_humanize(msg)}. Check those stickers."], bad)
+        return ValidationResult(False, [f"{_humanize(msg)}。请检查这些贴纸。"], bad)
 
-    for name, ids in (("corner", cp), ("edge", ep)):
+    for name, ids in (("角块", cp), ("棱块", ep)):
         dup = [p for p, n in Counter(ids).items() if n > 1]
         if dup:
-            names = CORNER_NAMES if name == "corner" else EDGE_NAMES
-            fls = CORNER_FACELETS if name == "corner" else EDGE_FACELETS
+            names = CORNER_NAMES if name == "角块" else EDGE_NAMES
+            fls = CORNER_FACELETS if name == "角块" else EDGE_FACELETS
             errors.append(
-                f"The {' and '.join(piece_words(names[d]) for d in dup)} {name} appears more than once; "
-                "some stickers are wrong."
+                f"{'、'.join(piece_words(names[d]) + ' 位置的' + name for d in dup)}出现了不止一次；"
+                "有些贴纸颜色不对。"
             )
             for pos, pid in enumerate(ids):
                 if pid in dup:
@@ -113,11 +117,11 @@ def validate(facelets: str) -> ValidationResult:
         return ValidationResult(False, errors, bad)
 
     if sum(co) % 3 != 0:
-        errors.append("One corner is twisted (rotated in place). This cube can't be solved without taking it apart.")
+        errors.append("有一个角块被原地扭转了。不拆开魔方无法复原。")
     if sum(eo) % 2 != 0:
-        errors.append("One edge is flipped. This cube can't be solved without taking it apart.")
+        errors.append("有一个棱块翻面了。不拆开魔方无法复原。")
     if _parity(cp) != _parity(ep):
-        errors.append("Two pieces are swapped (parity error). This cube can't be solved without taking it apart.")
+        errors.append("有两个块被互换了（奇偶性错误）。不拆开魔方无法复原。")
     if errors:
-        errors.append("Most often this means one or two stickers were entered with the wrong colour.")
+        errors.append("通常是因为一两张贴纸的颜色填错了。")
     return ValidationResult(not errors, errors, bad)

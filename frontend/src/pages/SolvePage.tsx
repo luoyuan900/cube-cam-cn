@@ -255,7 +255,7 @@ export function SolvePage() {
         kind: "solve",
         cfop: c.value,
         optimal: o.status === "fulfilled" ? o.value : null,
-        optimalNote: o.status === "fulfilled" ? null : errorsOf(o.reason).join(" ") || "The shortest solution isn't available right now.",
+        optimalNote: o.status === "fulfilled" ? null : errorsOf(o.reason).join(" ") || "最短解暂时不可用。",
         facelets,
       });
       reveal();
@@ -279,12 +279,12 @@ export function SolvePage() {
   ) => {
     setErrors([]);
     if (!scr.trim() || !sol.trim()) {
-      setErrors(["Fill in the scramble and the moves of your solve."]);
+      setErrors(["请填写打乱公式和你的复原步骤。"]);
       return;
     }
     const t = tot.trim() ? Number(tot.replace(",", ".")) : null;
     if (t !== null && !(t > 0)) {
-      setErrors(["The solve time must be a number of seconds, like 14.82."]);
+      setErrors(["复原用时必须是秒数，例如 14.82。"]);
       return;
     }
     setBusy(true);
@@ -399,17 +399,17 @@ export function SolvePage() {
   };
   const actLabel = working
     ? mode === "solve"
-      ? "Solving…"
-      : "Analyzing…"
+      ? "求解中…"
+      : "分析中…"
     : setup === null
       ? empty > 0
-        ? `${empty} sticker${empty > 1 ? "s" : ""} to fill`
-        : "Fix the stickers first"
+        ? `还有 ${empty} 张贴纸未填`
+        : "请先修正贴纸"
       : mode === "video"
-        ? "Analyze video"
+        ? "分析视频"
         : mode === "analyze"
-          ? "Analyze my solve"
-          : "Solve";
+          ? "分析我的复原"
+          : "求解";
   // one coral thing on the screen: an analysis or the video editor brings its own
   const hot = !(results?.kind === "analysis" || showEditor);
 
@@ -417,25 +417,25 @@ export function SolvePage() {
   const caption =
     setup === null
       ? empty > 0
-        ? `Fill in ${empty} more sticker${empty > 1 ? "s" : ""}, or scan the missing faces.`
-        : "These colours don't make a real cube yet. Fix the marked stickers."
+        ? `还需要填 ${empty} 张贴纸，或者扫描缺少的面。`
+        : "这些颜色还不能组成合法魔方，请修正被标记的贴纸。"
       : source === "scan"
-        ? "From your scan. Drag to turn it."
+        ? "来自摄像头扫描。拖动可以旋转。"
         : source === "net"
-          ? "From the stickers you painted. Drag to turn it."
+          ? "来自你手动画出的贴纸。拖动可以旋转。"
           : setup
-            ? `Scrambled with ${setup.split(/\s+/).filter(Boolean).length} moves. Drag to turn it.`
-            : "Solved. Type a scramble or roll a random one to mix it.";
+            ? `已按 ${setup.split(/\s+/).filter(Boolean).length} 步打乱。拖动可以旋转。`
+            : "当前是已复原状态。输入打乱公式，或者随机生成一个来打乱。";
 
   return (
     <div className="solve-page">
       <header className="page-head">
-        <h1>Your cube</h1>
-        <p className="lede">Type a scramble, scan your cube or upload a video of your solve. Then solve it, or get feedback on yours.</p>
+        <h1>我的魔方</h1>
+        <p className="lede">输入打乱公式、扫描魔方，或者上传你的复原视频。然后让电脑给出解法，或者分析你的复原过程。</p>
       </header>
 
       <div className="bench">
-        <section className="bench-video" aria-label="Solve video">
+        <section className="bench-video" aria-label="复原视频">
           <VideoDrop v={v} />
           {v.errors.length > 0 && (
             <div className="errors" role="alert">
@@ -454,7 +454,7 @@ export function SolvePage() {
             void loadScramble(scramble);
           }}
         >
-          <label htmlFor="scramble">Scramble</label>
+          <label htmlFor="scramble">打乱公式</label>
           <div className="scramble-row">
             <input
               id="scramble"
@@ -469,10 +469,10 @@ export function SolvePage() {
             />
             <div className="scramble-tools">
               <button type="button" className="btn-quiet" onClick={() => void randomScramble()} disabled={rolling || working} aria-busy={rolling}>
-                Random
+                随机
               </button>
               <button ref={scanBtn} type="button" className="btn-quiet" onClick={() => setScanning(true)} disabled={working}>
-                Scan cube
+                扫描魔方
               </button>
             </div>
           </div>
@@ -482,38 +482,38 @@ export function SolvePage() {
             </p>
           ) : (
             source !== "typed" &&
-            setup && <p className="field-help">Worked out from your {source === "scan" ? "scan" : "stickers"}.</p>
+            setup && <p className="field-help">根据你的{source === "scan" ? "扫描结果" : "贴纸"}推算。</p>
           )}
         </form>
 
-        <aside className="bench-cube" aria-label="Your cube">
+        <aside className="bench-cube" aria-label="你的魔方">
           <div className="cube-card">
             <div className="cube-head">
-              <h2>{netOpen ? "Stickers" : "Live cube"}</h2>
+              <h2>{netOpen ? "贴纸" : "实时魔方"}</h2>
               <button type="button" className="btn-quiet btn-small" onClick={() => setNetOpen(!netOpen)} aria-expanded={netOpen}>
-                {netOpen ? "Show 3D cube" : "Edit stickers"}
+                {netOpen ? "显示 3D 魔方" : "编辑贴纸"}
               </button>
             </div>
             {netOpen ? (
               <div className="cube-net">
                 <p className="field-help">
-                  Hold the cube with white on top and green facing you. Click a sticker to paint it, or focus one and type{" "}
+                  把魔方摆成白色朝上、绿色朝向自己。点击贴纸可以涂色，也可以选中一张后按{" "}
                   <span className="keys">W Y G B R O</span>.
                 </p>
                 <CubeNet facelets={facelets} paint={paint} bad={bad} check={check} onPick={setPaint} onPaint={paintSticker} />
                 {check.size > 0 && (
                   <p className="check-note">
                     <span className="check-mark" aria-hidden="true" />
-                    {check.size} sticker{check.size > 1 ? "s are" : " is"} marked to check against your cube. Painting a sticker clears its mark.
+                    有 {check.size} 张贴纸被标记为需要和实物核对。重新涂这张贴纸就会清除标记。
                   </p>
                 )}
                 <Palette paint={paint} counts={counts} onPick={setPaint} />
                 <div className="row-actions">
                   <button type="button" className="btn-quiet btn-small" onClick={() => fillNet(EMPTY)}>
-                    Clear stickers
+                    清空贴纸
                   </button>
                   <button type="button" className="btn-quiet btn-small" onClick={() => fillNet(SOLVED)}>
-                    Fill solved cube
+                    填入已复原魔方
                   </button>
                 </div>
               </div>
@@ -523,9 +523,9 @@ export function SolvePage() {
               </div>
             ) : (
               <div className="cube-missing">
-                <p>The 3D cube shows once every sticker is filled in and the colours make a real cube.</p>
+                <p>所有贴纸都填完并且能组成合法魔方后，这里会显示 3D 魔方。</p>
                 <button type="button" className="btn-quiet" onClick={() => setNetOpen(true)}>
-                  Edit stickers
+                  编辑贴纸
                 </button>
               </div>
             )}
@@ -542,7 +542,7 @@ export function SolvePage() {
         </aside>
 
         <fieldset className="bench-cross cross-pick">
-          <legend>Cross colour</legend>
+          <legend>十字颜色</legend>
           <div className="cross-options">
             {COLORS.map((c) => (
               <label key={c} className="cross-opt" title={COLOR_NAME[c]}>
@@ -553,7 +553,7 @@ export function SolvePage() {
             ))}
             <label className="cross-opt is-best">
               <input type="radio" name="cross" value="best" checked={cross === "best"} onChange={() => setCross("best")} />
-              <span>Best</span>
+              <span>最佳</span>
             </label>
           </div>
         </fieldset>
@@ -562,7 +562,7 @@ export function SolvePage() {
           <div className="bench-moves an-form">
             <div className="moves-head">
               <label htmlFor="moves">
-                Your moves <span className="optional">{v.ready ? "(recommended)" : "(times like R@0.52 add speed and pauses)"}</span>
+                你的步骤 <span className="optional">{v.ready ? "（推荐填写）" : "（用 R@0.52 这样的时间可以计算手速和停顿）"}</span>
               </label>
               {movesWanted && !v.ready && source === "typed" && (
                 <button
@@ -575,7 +575,7 @@ export function SolvePage() {
                     setNote(null);
                   }}
                 >
-                  Hide
+                  收起
                 </button>
               )}
             </div>
@@ -586,40 +586,39 @@ export function SolvePage() {
               rows={v.ready ? 4 : 5}
               spellCheck={false}
               disabled={v.working}
-              placeholder={"x2  // inspection\nR@0.35 D'@0.56 F@0.80  // cross\ny R@1.95 U@2.20 R'@2.45  // F2L\n…"}
+              placeholder={"x2  // 观察\nR@0.35 D'@0.56 F@0.80  // 十字\ny R@1.95 U@2.20 R'@2.45  // F2L\n…"}
             />
             {!v.ready && (
               <div className="moves-foot">
                 <label htmlFor="time">
-                  Solve time <span className="optional">(seconds, gives your turns per second)</span>
+                  复原用时 <span className="optional">（秒，用来计算每秒步数）</span>
                 </label>
                 <input id="time" className="an-time" inputMode="decimal" value={total} onChange={(e) => setTotal(e.target.value)} placeholder="14.82" />
                 <button type="button" className="link" onClick={() => void loadExample()} disabled={working}>
-                  Load an example solve
+                  加载示例复原
                 </button>
               </div>
             )}
             {note && <p className="note">{note}</p>}
             <details className="howto">
-              <summary>How to write your moves</summary>
+              <summary>步骤怎么写</summary>
               <ul>
-                <li>Moves as usual: R U R&apos; U2, wide moves r or Rw, slices M E S, rotations x y z.</li>
+                <li>转动按常规写法：R U R&apos; U2，双层转 r 或 Rw，中层转 M E S，整体旋转 x y z。</li>
                 <li>
-                  Add the time of each turn with @, in seconds from the start of the timer: <code>R@0.52</code>. Smart-cube
-                  exports in milliseconds (<code>R@520</code>) work too.
+                  在每一步后面用 @ 加上时间，单位是从计时开始算起的秒数：<code>R@0.52</code>。智能魔方导出的毫秒数（<code>R@520</code>）也能识别。
                 </li>
-                <li>Without times you still get the steps, move counts and better ways, but no speed or pauses.</li>
-                <li>Anything after <code>//</code> on a line is a comment.</li>
+                <li>不写时间也能看到分步、步数和更优做法，但不会计算手速和停顿。</li>
+                <li>一行里 <code>//</code> 后面的内容都是注释。</li>
               </ul>
             </details>
           </div>
         ) : (
           <p className="bench-moves add-moves">
-            Solved it yourself?{" "}
+            自己复原的？{" "}
             <button type="button" className="link" onClick={() => setMovesWanted(true)}>
-              Add your moves
+              添加你的步骤
             </button>{" "}
-            to get feedback on your solve.
+            来获得分析建议。
           </p>
         )}
 
@@ -658,13 +657,13 @@ export function SolvePage() {
           className="results"
           ref={resultsRef}
           aria-labelledby={results ? "results-h" : undefined}
-          aria-label={results ? undefined : "Check your moves"}
+          aria-label={results ? undefined : "核对步骤"}
         >
           {results?.kind === "solve" && (
             <>
               <div className="results-head">
-                <h2 id="results-h">Solution</h2>
-                {stale && <p className="note">The cube changed since this solution. Press Solve again.</p>}
+                <h2 id="results-h">解法</h2>
+                {stale && <p className="note">求出这个解法后魔方状态变了，请重新点求解。</p>}
               </div>
               <SolutionPanel key={results.facelets} cfop={results.cfop} optimal={results.optimal} optimalNote={results.optimalNote} />
             </>
@@ -673,10 +672,10 @@ export function SolvePage() {
           {results?.kind === "analysis" && (
             <>
               <div className="results-head">
-                <h2 id="results-h">Your solve</h2>
+                <h2 id="results-h">你的复原</h2>
                 {results.fromVideo && (
                   <button type="button" className="btn-quiet" onClick={() => setResults(null)}>
-                    Back to the video moves
+                    返回视频步骤
                   </button>
                 )}
               </div>
@@ -686,17 +685,17 @@ export function SolvePage() {
                     <>
                       <p className="done-note" role="status">
                         <span>
-                          Saved in your <a href="#/history">solve history</a>.
+                          已保存到你的<a href="#/history">复原历史</a>。
                         </span>
                       </p>
                       {results.justSaved && (
                         <button type="button" className="btn-quiet btn-small" onClick={() => void unsave()} disabled={saving || busy} aria-busy={saving}>
-                          {saving ? "Removing…" : "Don't keep it"}
+                          {saving ? "删除中…" : "不要保存"}
                         </button>
                       )}
                     </>
                   ) : saving ? (
-                    <p role="status">Saving to your solve history…</p>
+                    <p role="status">正在保存到历史记录…</p>
                   ) : (
                     <>
                       <button
@@ -708,12 +707,12 @@ export function SolvePage() {
                         }}
                         disabled={busy}
                       >
-                        Save to history
+                        保存到历史记录
                       </button>
                       <p>
                         {results.made.sol === exampleMoves
-                          ? "The example solve isn't yours, so it isn't saved by itself."
-                          : "This solve isn't in your history."}
+                          ? "示例复原不是你的成绩，所以不会自动保存。"
+                          : "这次复原还没有保存到历史记录。"}
                       </p>
                     </>
                   )}

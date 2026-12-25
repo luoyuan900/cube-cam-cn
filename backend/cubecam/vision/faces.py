@@ -228,9 +228,9 @@ def read_face(img: np.ndarray, guide: bool = True, prefer: tuple[float, float] |
 
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     if float(gray.mean()) < 45:
-        warnings.append("The picture is very dark. Turn on a light or face a window.")
+        warnings.append("画面太暗了。请开灯或面对窗户。")
     elif cv2.Laplacian(gray, cv2.CV_64F).var() < 12:
-        warnings.append("The picture looks blurry. Hold the cube still while you capture.")
+        warnings.append("画面有些模糊。拍摄时请拿稳魔方。")
 
     grid = _fit_grid(_candidates(img), w, h, (prefer[0] * w, prefer[1] * h) if prefer else (w / 2, h / 2))
     found = grid is not None
@@ -239,8 +239,7 @@ def read_face(img: np.ndarray, guide: bool = True, prefer: tuple[float, float] |
             return None
         grid = _guide_grid(w, h)
         warnings.append(
-            "Cube Cam couldn't see the sticker edges, so it read the colours at the guide squares. "
-            "Keep the face inside the guide."
+            "Cube Cam 看不清贴纸边缘，已按取景框的格子读取颜色。请把整面放进取景框里。"
         )
     centres, pitch, theta, seen = grid
 
@@ -256,7 +255,7 @@ def read_face(img: np.ndarray, guide: bool = True, prefer: tuple[float, float] |
             [[round(a, 1) for a in _rot(x + dx, y + dy, x, y, theta)] for dx, dy in ((-half, -half), (half, -half), (half, half), (-half, half))]
         )
     if glare_cells:
-        warnings.append("Light is reflecting off some stickers. Tilt the cube a little away from the light.")
+        warnings.append("有些贴纸反光。请把魔方稍微倾斜，避开光源直射。")
     return FaceRead(colors, cells, w, h, found, warnings, seen)
 
 

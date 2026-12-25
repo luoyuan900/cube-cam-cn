@@ -43,7 +43,7 @@ def test_split_matches_solver_steps():
         want, pos = [], 0
         for st in sol.steps:
             pos += len(st.moves)
-            if st.phase in ("cross", "f2l") and not st.title.startswith("F2L: free"):
+            if st.phase in ("cross", "f2l") and not st.title.startswith("F2L：取出"):
                 want.append(pos)
         assert ph.solved and ph.cross_color == "W"
         assert [s.end for s in ph.segments if s.key in ("cross", "f2l")] == want
@@ -63,7 +63,7 @@ def test_example_report():
     assert s["solved"] and not r["errors"]
     assert 0 <= s["score"] <= 10 and len(s["score_parts"]) == 3
     titles = [p["title"] for p in r["phases"]]
-    assert "OLL (2-look)" in titles and "PLL (2-look)" in titles
+    assert "OLL（两步法）" in titles and "PLL（两步法）" in titles
     keys = {t["key"] for t in r["tips"]}
     assert {"lookahead", "oll_full", "pll_full"} <= keys
     for p in r["phases"]:
@@ -102,7 +102,7 @@ def test_two_pairs_at_once_still_get_a_best_way():
 
 def test_api_analyze():
     ex = client.get("/api/analyze/example").json()
-    assert "Example" in ex["note"]
+    assert "示例" in ex["note"]
     r = client.post("/api/analyze", json={"scramble": ex["scramble"], "solution": ex["solution"],
                                           "total_time": ex["total_time"]})
     assert r.status_code == 200 and r.json()["summary"]["solved"]
@@ -144,9 +144,9 @@ def test_step_trends_use_the_typical_solve():
 
     def solve(i, pll, two_look):
         return {"time": 20.0 + (pll - 3.0), "splits": [
-            {"title": "Cross", "key": "cross", "time": 2.0, "moves": 7, "pause_time": 0.3},
-            *[{"title": f"F2L pair {k}", "key": "f2l", "time": 2.5 + (1.0 if k == 4 else 0.0), "moves": 8, "pause_time": 0.5 + (0.8 if k == 4 else 0)} for k in range(1, 5)],
-            {"title": "OLL (2-look)" if two_look else "OLL", "key": "oll", "time": 3.0, "moves": 14, "pause_time": 0.6},
+            {"title": "十字", "key": "cross", "time": 2.0, "moves": 7, "pause_time": 0.3},
+            *[{"title": f"F2L 第{k}组", "key": "f2l", "time": 2.5 + (1.0 if k == 4 else 0.0), "moves": 8, "pause_time": 0.5 + (0.8 if k == 4 else 0)} for k in range(1, 5)],
+            {"title": "OLL（两步法）" if two_look else "OLL", "key": "oll", "time": 3.0, "moves": 14, "pause_time": 0.6},
             {"title": "PLL", "key": "pll", "time": pll, "moves": 14, "pause_time": 0.5},
         ]}
 

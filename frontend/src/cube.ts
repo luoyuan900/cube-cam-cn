@@ -9,12 +9,12 @@ export type Color = (typeof COLORS)[number];
 export type Sticker = Color | "?";
 
 export const COLOR_NAME: Record<Color, string> = {
-  W: "White",
-  Y: "Yellow",
-  G: "Green",
-  B: "Blue",
-  R: "Red",
-  O: "Orange",
+  W: "白",
+  Y: "黄",
+  G: "绿",
+  B: "蓝",
+  R: "红",
+  O: "橙",
 };
 
 // Standard scheme: white top, green front.
@@ -22,12 +22,12 @@ export const FACE_COLOR: Record<Face, Color> = { U: "W", R: "R", F: "G", D: "Y",
 export const COLOR_FACE: Record<Color, Face> = { W: "U", R: "R", G: "F", Y: "D", O: "L", B: "B" };
 
 export const FACE_NAME: Record<Face, string> = {
-  U: "Top",
-  R: "Right",
-  F: "Front",
-  D: "Bottom",
-  L: "Left",
-  B: "Back",
+  U: "顶面",
+  R: "右面",
+  F: "前面",
+  D: "底面",
+  L: "左面",
+  B: "后面",
 };
 
 export const SOLVED = FACES.map((f) => FACE_COLOR[f].repeat(9)).join("");

@@ -139,7 +139,7 @@ def split(scrambled: Cube, moves: list[str], color: str | None = None) -> Phases
     while k < n and moves[k][0] in "xyz":
         k += 1
     if k:
-        segs.append(Segment("inspection", "Inspection", 0, k))
+        segs.append(Segment("inspection", "观察", 0, k))
 
     # "Clean" moments: the cross is intact.  Every turn that lifts a pair out of its slot also
     # lifts a cross edge, so at clean moments half-done triggers never show up as progress.
@@ -150,11 +150,11 @@ def split(scrambled: Cube, moves: list[str], color: str | None = None) -> Phases
         # unfinished F2L: report what was reached, the rest is one segment
         pos = k
         if cross_done is not None:
-            segs.append(Segment("cross", "Cross", pos, cross_done))
+            segs.append(Segment("cross", "十字", pos, cross_done))
             reached["cross"] = cross_done
             pos = cross_done
         if pos < n:
-            segs.append(Segment("rest", "Unsolved", pos, n))
+            segs.append(Segment("rest", "未完成", pos, n))
         return Phases(color, segs, states, statuses, states[-1].is_solved(), reached)
 
     final_slots = statuses[f2l_done].slots
@@ -170,7 +170,7 @@ def split(scrambled: Cube, moves: list[str], color: str | None = None) -> Phases
         slot_done[pair] = done
     with_cross = [p for p, i in slot_done.items() if i <= cross_done]
     cross_end = cross_done
-    title = {0: "Cross", 1: "X-Cross", 2: "XX-Cross", 3: "XXX-Cross", 4: "XXXX-Cross"}[len(with_cross)]
+    title = {0: "十字", 1: "X-Cross", 2: "XX-Cross", 3: "XXX-Cross", 4: "XXXX-Cross"}[len(with_cross)]
     segs.append(Segment("cross", title, k, cross_end, slots=sorted(with_cross, key=sorted)))
     reached["cross"] = cross_end
 
@@ -181,27 +181,27 @@ def split(scrambled: Cube, moves: list[str], color: str | None = None) -> Phases
         nums = list(range(pair_no + 1, pair_no + len(pairs) + 1))
         pair_no += len(pairs)
         if len(pairs) == 1:
-            t = f"F2L pair {nums[0]}"
+            t = f"F2L 第{nums[0]}组"
         else:
-            t = f"F2L pairs {' & '.join(map(str, nums))} (multislot)"
+            t = f"F2L 第{'、'.join(map(str, nums))}组（连解）"
         segs.append(Segment("f2l", t, pos, idx, slots=sorted(pairs, key=sorted)))
         pos = idx
     reached["f2l"] = f2l_done
 
     oll_done = _first(statuses, lambda x: x.oriented, f2l_done)
     if oll_done is None:
-        segs.append(Segment("rest", "Unsolved", pos, n))
+        segs.append(Segment("rest", "未完成", pos, n))
         return Phases(color, segs, states, statuses, states[-1].is_solved(), reached)
     oll = Segment("oll", "OLL", pos, oll_done, skip=oll_done == pos)
     if oll.skip:
-        oll.title = "OLL skip"
+        oll.title = "OLL 跳步"
     else:
         start = statuses[pos]
         for i in range(pos + 1, oll_done):
             s = statuses[i]
             if s.f2l and ((s.edges_oriented and not start.edges_oriented) or (s.corners_oriented and not start.corners_oriented)) and not s.oriented:
                 oll.two_look = True
-                oll.title = "OLL (2-look)"
+                oll.title = "OLL（两步法）"
                 break
     segs.append(oll)
     reached["oll"] = oll_done
@@ -209,18 +209,18 @@ def split(scrambled: Cube, moves: list[str], color: str | None = None) -> Phases
 
     pll_done = _first(statuses, lambda x: x.solved_upto_auf, oll_done)
     if pll_done is None:
-        segs.append(Segment("rest", "Unsolved", pos, n))
+        segs.append(Segment("rest", "未完成", pos, n))
         return Phases(color, segs, states, statuses, states[-1].is_solved(), reached)
     pll = Segment("pll", "PLL", pos, pll_done, skip=pll_done == pos)
     if pll.skip:
-        pll.title = "PLL skip"
+        pll.title = "PLL 跳步"
     else:
         start = statuses[pos]
         for i in range(pos + 1, pll_done):
             s = statuses[i]
             if s.oriented and ((s.corners_permuted and not start.corners_permuted) or (s.edges_permuted and not start.edges_permuted)) and not s.solved_upto_auf:
                 pll.two_look = True
-                pll.title = "PLL (2-look)"
+                pll.title = "PLL（两步法）"
                 break
     segs.append(pll)
     reached["pll"] = pll_done

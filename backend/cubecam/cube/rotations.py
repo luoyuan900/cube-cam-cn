@@ -55,7 +55,7 @@ def _conj(move: str, rot: str) -> str:
     p = compose(compose(seq_perm(rinv), move_perm(move)), seq_perm(r))
     m = _move_by_perm().get(p)
     if m is None:
-        raise ValueError(f"cannot rewrite {move} across {rot}")
+        raise ValueError(f"无法把 {move} 转换到 {rot} 的朝向")
     return m
 
 
@@ -86,7 +86,7 @@ def down_rotation(cube: Cube, color: str) -> str:
         c = cube.move(r) if r else cube
         if c.center_colors()["D"] == color:
             return r
-    raise ValueError(f"No centre has colour {color!r}")
+    raise ValueError(f"没有中心块是颜色 {color!r}")
 
 
 def to_frame(moves, rot: str) -> list[str]:

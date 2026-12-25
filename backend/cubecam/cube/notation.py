@@ -31,7 +31,7 @@ def parse(text: str) -> list[str]:
         while pos < len(chunk):
             m = _TOKEN.match(chunk, pos)
             if not m or m.end() == pos:
-                raise ValueError(f"Can't read move {chunk[pos:]!r} in {text!r}")
+                raise ValueError(f"无法识别转动 {chunk[pos:]!r}（公式：{text!r}）")
             base, digits, prime = m.groups()
             if base.endswith("w"):
                 base = base[0].upper() + "w"

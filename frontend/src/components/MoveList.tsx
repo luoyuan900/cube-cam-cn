@@ -9,7 +9,7 @@ type Props = {
 };
 
 /** A move sequence; the move being played on the 3D cube is lit up. */
-export function MoveList({ moves, active = null, empty = "No moves", className = "" }: Props) {
+export function MoveList({ moves, active = null, empty = "无步骤", className = "" }: Props) {
   if (!moves.length) return <span className={`moves is-empty ${className}`}>{empty}</span>;
   return (
     <span className={`moves ${className}`}>

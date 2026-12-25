@@ -4,16 +4,16 @@ import { COLOR_NAME, FACE_COLOR, FACES, type Color, type Face } from "../cube";
 
 /** The order faces are scanned in, and how to hold the cube for each. */
 const STEPS: { face: Face; how: string; edge: { side: "top" | "bottom"; color: Color } }[] = [
-  { face: "F", how: "Hold the cube with white on top and green facing the camera.", edge: { side: "top", color: "W" } },
-  { face: "R", how: "Turn the whole cube a quarter turn to the left, so red faces the camera. White stays on top.", edge: { side: "top", color: "W" } },
-  { face: "B", how: "Turn it a quarter turn to the left again, so blue faces the camera. White stays on top.", edge: { side: "top", color: "W" } },
-  { face: "L", how: "Once more to the left, so orange faces the camera. White stays on top.", edge: { side: "top", color: "W" } },
+  { face: "F", how: "让魔方白色朝上，绿色朝向镜头。", edge: { side: "top", color: "W" } },
+  { face: "R", how: "把魔方整体向左转 90°，让红色朝向镜头，白色仍然朝上。", edge: { side: "top", color: "W" } },
+  { face: "B", how: "再向左转 90°，让蓝色朝向镜头，白色仍然朝上。", edge: { side: "top", color: "W" } },
+  { face: "L", how: "再向左转 90°，让橙色朝向镜头，白色仍然朝上。", edge: { side: "top", color: "W" } },
   {
     face: "U",
-    how: "Turn back to green in front, then tip the top of the cube towards the camera so white faces it. Green is now at the bottom.",
+    how: "先转回绿色朝前，然后把魔方顶部朝镜头方向翻过来，让白色朝向镜头，此时绿色在底部。",
     edge: { side: "bottom", color: "G" },
   },
-  { face: "D", how: "Tip the cube the other way, so yellow faces the camera and green is at the top.", edge: { side: "top", color: "G" } },
+  { face: "D", how: "把魔方朝反方向翻过去，让黄色朝向镜头、绿色在顶部。", edge: { side: "top", color: "G" } },
 ];
 
 const GUIDE = 0.76; // the guide square is this share of the camera view's square
@@ -25,10 +25,10 @@ type Props = { onUse: (r: ScanResult) => void; onClose: () => void };
 function cameraError(e: unknown): string {
   const name = (e as { name?: string })?.name;
   if (name === "NotAllowedError" || name === "SecurityError")
-    return "Camera access is blocked. Allow the camera for this page in the browser's address bar, or use photos instead.";
-  if (name === "NotFoundError" || name === "OverconstrainedError") return "No camera was found. You can use photos instead.";
-  if (name === "NotReadableError") return "The camera is busy in another app. Close it there, or use photos instead.";
-  return "The camera couldn't start. You can use photos instead.";
+    return "摄像头权限被拒绝了。请在浏览器地址栏允许本页使用摄像头，或者改用照片。";
+  if (name === "NotFoundError" || name === "OverconstrainedError") return "没有找到摄像头，可以改用照片。";
+  if (name === "NotReadableError") return "摄像头正被其他程序占用，请先关掉那个程序，或者改用照片。";
+  return "摄像头无法启动，可以改用照片。";
 }
 
 export function CubeScanner({ onUse, onClose }: Props) {
@@ -66,7 +66,7 @@ export function CubeScanner({ onUse, onClose }: Props) {
     (async () => {
       if (!navigator.mediaDevices?.getUserMedia) {
         setCamera("off");
-        setCameraNote("The camera only works on a secure page (https, or localhost on this computer). You can use photos instead.");
+        setCameraNote("摄像头只能在安全页面使用（https，或本机的 localhost）。可以改用照片。");
         return;
       }
       try {
@@ -129,9 +129,9 @@ export function CubeScanner({ onUse, onClose }: Props) {
         const missing = STEPS.find((s) => !next[s.face]);
         if (missing) {
           setCurrent(missing.face);
-          setSaid(`${COLOR_NAME[FACE_COLOR[face]]} face read. Next: ${COLOR_NAME[FACE_COLOR[missing.face]].toLowerCase()} face.`);
+          setSaid(`${COLOR_NAME[FACE_COLOR[face]]}色面已读取。接下来：${COLOR_NAME[FACE_COLOR[missing.face]]}色面。`);
         } else {
-          setSaid(`${COLOR_NAME[FACE_COLOR[face]]} face read. All six faces are read.`);
+          setSaid(`${COLOR_NAME[FACE_COLOR[face]]}色面已读取。六个面都读完了。`);
         }
       } catch (e) {
         setErrors((e as ApiError).errors ?? [String(e)]);
@@ -168,7 +168,7 @@ export function CubeScanner({ onUse, onClose }: Props) {
       c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
       c.toBlob((b) => (b ? void accept(face, b, "photo") : setBusy(false)), "image/jpeg", 0.92);
     } catch {
-      setErrors(["Cube Cam can't open that file. Use a JPEG or PNG picture."]);
+      setErrors(["Cube Cam 打不开这个文件，请使用 JPEG 或 PNG 图片。"]);
       setBusy(false);
     }
   };
@@ -184,17 +184,17 @@ export function CubeScanner({ onUse, onClose }: Props) {
     <dialog ref={dialog} className="scan-dialog" aria-labelledby="scan-h">
       <div className="scan">
         <header className="scan-head">
-          <h2 id="scan-h">Scan your cube</h2>
+          <h2 id="scan-h">扫描魔方</h2>
           <button type="button" className="btn-quiet" onClick={close}>
-            Close
+            关闭
           </button>
         </header>
 
         <div className="scan-camera">
           <div className={`scan-view${camera === "on" ? "" : " is-off"}`}>
-            <video ref={video} playsInline muted className={mirror ? "is-mirrored" : undefined} aria-label="Camera view" />
+            <video ref={video} playsInline muted className={mirror ? "is-mirrored" : undefined} aria-label="摄像头画面" />
             {camera !== "on" && (
-              <p className="scan-view-note">{camera === "starting" ? "Starting the camera…" : cameraNote}</p>
+              <p className="scan-view-note">{camera === "starting" ? "正在启动摄像头…" : cameraNote}</p>
             )}
             <div className="scan-guide" aria-hidden="true">
               {Array.from({ length: 9 }, (_, i) => (
@@ -203,7 +203,7 @@ export function CubeScanner({ onUse, onClose }: Props) {
             </div>
             <div className={`scan-edge is-${step.edge.side} c-${step.edge.color}`} aria-hidden="true">
               <span>
-                {COLOR_NAME[step.edge.color]} side {step.edge.side === "top" ? "up" : "down"}
+                {COLOR_NAME[step.edge.color]}色朝{step.edge.side === "top" ? "上" : "下"}
               </span>
             </div>
             {flash > 0 && <div key={flash} className="scan-flash" aria-hidden="true" />}
@@ -212,15 +212,15 @@ export function CubeScanner({ onUse, onClose }: Props) {
 
         <div className="scan-side">
           <p className="scan-count">
-            Face {STEPS.findIndex((s) => s.face === current) + 1} of 6
+            第 {STEPS.findIndex((s) => s.face === current) + 1} 面 / 共 6 面
           </p>
           <h3 className="scan-face-title">
             <span className={`scan-chip c-${colour}`} aria-hidden="true" />
-            {COLOR_NAME[colour]} face{shot ? " (read)" : ""}
+            {COLOR_NAME[colour]}色面{shot ? "（已读取）" : ""}
           </h3>
           <p className="scan-how">{step.how}</p>
           <p className="scan-tip">
-            Fill the guide with the face, keep it flat to the camera and avoid shine from lamps.
+            把这一面放进取景框，尽量正对镜头、保持平整，并避开灯光反光。
           </p>
 
           <div className="row-actions">
@@ -232,10 +232,10 @@ export function CubeScanner({ onUse, onClose }: Props) {
               disabled={camera !== "on" || busy}
               aria-busy={busy}
             >
-              {busy ? "Reading…" : shot ? `Capture ${COLOR_NAME[colour].toLowerCase()} again` : `Capture ${COLOR_NAME[colour].toLowerCase()}`}
+              {busy ? "读取中…" : shot ? `重新拍${COLOR_NAME[colour]}色面` : `拍${COLOR_NAME[colour]}色面`}
             </button>
             <button type="button" className="btn-quiet" onClick={() => file.current?.click()} disabled={busy}>
-              Use a photo
+              使用照片
             </button>
             <input
               ref={file}
@@ -288,7 +288,7 @@ export function CubeScanner({ onUse, onClose }: Props) {
                 </svg>
               </div>
               <figcaption>
-                What Cube Cam read{shot.read.grid_found ? "" : " (at the guide squares)"}. A dot is the colour it decided on.
+                Cube Cam 读到的颜色{shot.read.grid_found ? "" : "（按取景框的格子）"}。圆点表示它判定的颜色。
               </figcaption>
             </figure>
           )}
@@ -297,16 +297,16 @@ export function CubeScanner({ onUse, onClose }: Props) {
             <div className="scan-result">
               {result.valid ? (
                 <p className="scan-ok">
-                  All six faces read and they make a real cube.
-                  {nUnsure > 0 ? ` ${nUnsure} sticker${nUnsure > 1 ? "s are" : " is"} marked to check.` : ""}
+                  六个面都读完了，可以组成一个合法的魔方。
+                  {nUnsure > 0 ? ` 有 ${nUnsure} 张贴纸被标记为需要核对。` : ""}
                 </p>
               ) : (
                 <div className="errors">
-                  <p>The colours read don't make a real cube yet.</p>
+                  <p>目前读到的颜色还不能组成合法魔方。</p>
                   {result.errors.map((e, i) => (
                     <p key={i}>{e}</p>
                   ))}
-                  <p>Scan the marked faces again, or use these colours and fix the stickers on the net.</p>
+                  <p>请重新扫描被标记的面，或者直接使用这些颜色，在展开图上修改贴纸。</p>
                 </div>
               )}
               {result.notes.length > 0 && (
@@ -317,7 +317,7 @@ export function CubeScanner({ onUse, onClose }: Props) {
                 </ul>
               )}
               <button type="button" className="btn btn-hot" onClick={() => onUse(result)}>
-                Use these colours
+                使用这些颜色
               </button>
             </div>
           )}
@@ -330,7 +330,7 @@ export function CubeScanner({ onUse, onClose }: Props) {
           )}
         </div>
 
-        <ol className="scan-faces" aria-label="Faces">
+        <ol className="scan-faces" aria-label="各面">
           {STEPS.map(({ face }) => {
             const letters = faceLetters(face);
             const fi = FACES.indexOf(face);
@@ -356,7 +356,7 @@ export function CubeScanner({ onUse, onClose }: Props) {
                   </span>
                   <span className="scan-face-name">
                     {COLOR_NAME[FACE_COLOR[face]]}
-                    <span className="scan-face-state">{read ? "read" : "to scan"}</span>
+                    <span className="scan-face-state">{read ? "已读" : "待扫描"}</span>
                   </span>
                 </button>
               </li>
@@ -365,11 +365,11 @@ export function CubeScanner({ onUse, onClose }: Props) {
         </ol>
         {done > 0 && !result?.complete && (
           <p className="scan-partial">
-            {done} of 6 read.{" "}
+            {done}/6 面已读取。{" "}
             <button type="button" className="link" onClick={() => result && onUse(result)}>
-              Use what's read so far
+              使用已读取的部分
             </button>{" "}
-            and fill the rest on the net.
+            剩下的在展开图上补全。
           </p>
         )}
       </div>

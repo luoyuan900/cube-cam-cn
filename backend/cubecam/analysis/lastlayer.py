@@ -39,9 +39,9 @@ class Option:
 
     @property
     def label(self) -> str:
-        o = "skip" if not self.oll else ("one-look" if len(self.oll) == 1 and not self.oll[0].name.startswith("Edges") else "two-look")
-        p = "skip" if not self.pll else ("one-look" if len(self.pll) == 1 else "two-look")
-        return f"OLL {o}, PLL {p}"
+        o = "跳过" if not self.oll else ("一步法" if len(self.oll) == 1 and not self.oll[0].name.startswith("棱块") else "两步法")
+        p = "跳过" if not self.pll else ("一步法" if len(self.pll) == 1 else "两步法")
+        return f"OLL {o}，PLL {p}"
 
     def describe(self) -> dict:
         return {
@@ -110,7 +110,7 @@ def _oll_options(c: Cube, lib: Library) -> list[list[Step]]:
     if not _edges_oriented(c):
         for eo in _variants(c, [parse(a) for a in EO_ALGS], _edges_oriented):
             c3 = c.move(eo)
-            first = Step(f"Edges: {fmt(eo)}", eo)
+            first = Step(f"棱块：{fmt(eo)}", eo)
             if _oriented(c3):
                 out.append([first])
                 continue
@@ -136,7 +136,7 @@ def _pll_options(c: Cube, lib: Library) -> list[list[Step]]:
         for name in CORNER_PLLS:
             for cm in _variants(c, algs.get(name, []), _corners_placed):
                 c3 = c.move(cm)
-                first = Step(f"Corners: {name}-perm", cm)
+                first = Step(f"角块：{name}-perm", cm)
                 if done(c3):
                     out.append([first])
                     continue
@@ -144,7 +144,7 @@ def _pll_options(c: Cube, lib: Library) -> list[list[Step]]:
                 if not e2:
                     continue
                 for mv in _variants(c3, e2.case.algs, done):
-                    out.append([first, Step(f"Edges: {e2.case.name}", mv)])
+                    out.append([first, Step(f"棱块：{e2.case.name}", mv)])
     return out
 
 

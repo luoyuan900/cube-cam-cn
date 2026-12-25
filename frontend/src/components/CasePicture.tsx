@@ -16,7 +16,7 @@ export function CasePicture({ set, picture, label }: Props) {
   const cube = ["F2L", "AF2L", "WV", "SV", "VLS"].includes(set);
   const top = !["F2L", "AF2L"].includes(set);
   return (
-    <span className="case-pic" role="img" aria-label={`${label}: the cube before the algorithm`}>
+    <span className="case-pic" role="img" aria-label={`${label}：公式执行前的魔方状态`}>
       {cube && <CubeView s={picture} />}
       {top && <TopView s={picture} arrows={set === "PLL"} />}
     </span>

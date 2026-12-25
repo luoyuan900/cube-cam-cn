@@ -139,7 +139,7 @@ export function useVideo() {
         const p = await api.preparedVideo(prepared.id);
         if (kept.uploadId !== prepared.id) return;
         if (p.status === "error") {
-          setErrors([p.error ?? "The video couldn't be prepared."]);
+          setErrors([p.error ?? "视频准备失败。"]);
           setPrepared(null);
           return;
         }
@@ -172,10 +172,10 @@ export function useVideo() {
   const analyze = async (scramble: string, solution: string) => {
     setErrors([]);
     const { sending } = kept;
-    if (!prepared || !sending) return setErrors(["Choose a video of your solve first."]);
-    if (!scramble.trim()) return setErrors(["Type the scramble you used, so Cube Cam knows where the solve starts."]);
+    if (!prepared || !sending) return setErrors(["请先选择一个复原视频。"]);
+    if (!scramble.trim()) return setErrors(["请输入这次复原用的打乱公式，Cube Cam 需要知道起始状态。"]);
     if (marks.start !== null && marks.end !== null && marks.end <= marks.start)
-      return setErrors(["The solve has to end after it starts. Mark the start and end again."]);
+      return setErrors(["复原结束时间必须晚于开始时间，请重新标记起点和终点。"]);
     const moves = stripComments(solution);
     setTypedMoves(!!moves);
     setJob({ id: "", status: "sending", progress: 0 });
@@ -201,7 +201,7 @@ export function useVideo() {
       try {
         const j = await api.videoJob(job.id);
         setJob({ id: j.id, status: j.status, progress: j.progress });
-        if (j.status === "error") setErrors([j.error ?? "The analysis failed."]);
+        if (j.status === "error") setErrors([j.error ?? "分析失败。"]);
         if (j.status === "done" && j.result) {
           // the editor shows the copy that was read: lighter to step through than the original
           if (kept.uploadId) {
@@ -247,15 +247,15 @@ export function useVideo() {
     ? ""
     : job.status === "tracking"
       ? typedMoves
-        ? "Timing your moves…"
-        : "Working out the moves…"
+        ? "正在给步骤计时…"
+        : "正在推算步骤…"
       : job.status === "sending"
-        ? "Uploading the video…"
+        ? "正在上传视频…"
         : job.status === "preparing"
-          ? `Getting the video ready to read… ${Math.round(job.progress * 100)}%`
+          ? `正在准备视频… ${Math.round(job.progress * 100)}%`
           : job.status === "queued"
-            ? "Starting…"
-            : `Reading the video… ${Math.round(job.progress * 100)}%`;
+            ? "正在开始…"
+            : `正在读取视频… ${Math.round(job.progress * 100)}%`;
 
   return {
     file,
@@ -289,10 +289,10 @@ export function VideoDrop({ v }: { v: ReturnType<typeof useVideo> }) {
     return (
       <div className="drop is-done">
         <p className="drop-done">
-          <strong>{v.file?.name ?? "Your video"}</strong> is read. Check the moves below.
+          <strong>{v.file?.name ?? "你的视频"}</strong> 已读取。请在下方核对步骤。
         </p>
         <button type="button" className="btn-quiet" onClick={v.clear}>
-          Use another video
+          换一个视频
         </button>
       </div>
     );
@@ -328,50 +328,49 @@ export function VideoDrop({ v }: { v: ReturnType<typeof useVideo> }) {
       {v.ready && v.url ? (
         <>
           <div className="drop-head">
-            <p className="drop-title">{v.file?.name ?? "Your video"}</p>
+            <p className="drop-title">{v.file?.name ?? "你的视频"}</p>
             <button type="button" className="btn-quiet" onClick={v.clear} disabled={v.working}>
-              Remove video
+              移除视频
             </button>
           </div>
           <SolveMarker key={v.url} url={v.url} marks={v.marks} onMarks={v.setMarks} onCantPlay={v.cantPlay} disabled={v.working} />
         </>
       ) : v.prepared ? (
         <div className="vid-progress" role="status">
-          <p className="drop-title">{v.file?.name ?? "Your video"}</p>
+          <p className="drop-title">{v.file?.name ?? "你的视频"}</p>
           <div className="vid-bar">
             <i style={{ width: `${Math.round(v.prepared.progress * 100)}%` }} />
           </div>
           <p>
             {v.prepared.status === "uploading"
-              ? "Uploading the video…"
-              : `Making a copy your browser can play… ${Math.round(v.prepared.progress * 100)}%`}
+              ? "正在上传视频…"
+              : `正在生成浏览器可播放的副本… ${Math.round(v.prepared.progress * 100)}%`}
           </p>
         </div>
       ) : (
         <div className="drop-empty">
           <span className="drop-icon" aria-hidden="true" />
           <div>
-            <p className="drop-title">Upload a video of your solve</p>
-            <p className="drop-hint">Drop it here, or choose a file. Any phone video of one solve works.</p>
+            <p className="drop-title">上传你的复原视频</p>
+            <p className="drop-hint">拖到这里，或者选择文件。手机拍的任意一段单次复原视频都可以。</p>
           </div>
           <button type="button" className="btn-quiet" onClick={() => input.current?.click()}>
-            Choose video
+            选择视频
           </button>
         </div>
       )}
       {!v.ready && (
         <details className="howto">
-          <summary>How to film a solve Cube Cam can read</summary>
+          <summary>怎么拍出 Cube Cam 能读的视频</summary>
           <ul>
-            <li>Camera still, straight in front of you, a little above the cube. The face towards you is what gets read.</li>
-            <li>Scramble with white on top and green in front, as the scramble is written.</li>
-            <li>Even light, no shine on the stickers, and the cube large in the picture.</li>
-            <li>Hold still for a moment before and after the solve; short pauses help the reading.</li>
-            <li>Send the original file (from WhatsApp, as a Document) so it isn&apos;t shrunk.</li>
+            <li>镜头固定，正对着你，稍微高于魔方。主要读取的是朝向你的那一面。</li>
+            <li>按打乱公式的写法，打乱时保持白色朝上、绿色朝前。</li>
+            <li>光线均匀，贴纸不要反光，让魔方在画面里尽量大。</li>
+            <li>开始前和复原后各停一下，短暂停顿有助于读色。</li>
+            <li>请发送原始文件（例如 WhatsApp 里以「文件」方式发送），避免被压缩。</li>
           </ul>
           <p className="note">
-            The video goes to the Cube Cam server on this computer. The original is deleted once the copy Cube Cam reads is
-            made; the copy is deleted when the server restarts or after 20 newer videos.
+            视频会上传到这台电脑上的 Cube Cam 服务端。读取用的副本做好后，原始文件就会被删除；副本会在服务器重启或上传满 20 个更新的视频后被清理。
           </p>
         </details>
       )}
@@ -425,13 +424,13 @@ function SolveMarker({
         onSeeked={(e) => setNow(e.currentTarget.currentTime)}
         onError={() => (url.startsWith("blob:") ? void onCantPlay() : setFailed(true))}
       />
-      {failed && <p className="errors">The browser can&apos;t play this video. Try another browser, or upload it again.</p>}
+      {failed && <p className="errors">浏览器播放不了这个视频，请换一个浏览器，或者重新上传。</p>}
       <div className="vid-controls">
-        <button type="button" className="btn-quiet" onClick={() => seek(now - frame)} aria-label="Back one frame">
-          ‹ Frame
+        <button type="button" className="btn-quiet" onClick={() => seek(now - frame)} aria-label="上一帧">
+          ‹ 上一帧
         </button>
-        <button type="button" className="btn-quiet" onClick={() => seek(now + frame)} aria-label="Forward one frame">
-          Frame ›
+        <button type="button" className="btn-quiet" onClick={() => seek(now + frame)} aria-label="下一帧">
+          下一帧 ›
         </button>
         <span className="vid-time">{fmtT(now)}</span>
       </div>
@@ -446,46 +445,44 @@ function SolveMarker({
       </div>
       <div className="vid-marks">
         <button type="button" className="btn" onClick={() => onMarks({ ...marks, start: Number(now.toFixed(3)) })} disabled={disabled}>
-          Solve starts here
+          复原开始于此
         </button>
         <button type="button" className="btn" onClick={() => onMarks({ ...marks, end: Number(now.toFixed(3)) })} disabled={disabled}>
-          Solve ends here
+          复原结束于此
         </button>
         {(marks.start !== null || marks.end !== null) && (
           <button type="button" className="btn-quiet" onClick={() => onMarks({ start: null, end: null })} disabled={disabled}>
-            Clear marks
+            清除标记
           </button>
         )}
       </div>
       <p className="vid-note">
         {marks.start === null && marks.end === null ? (
           <>
-            Optional, and it helps: pause on the frame where your first turn starts and press <strong>Solve starts here</strong>, then
-            on the frame where the cube is solved and press <strong>Solve ends here</strong>. Cube Cam then reads only the solve
-            and ignores inspection.
+            可选，但很有帮助：暂停在第一次转动开始的那一帧，点击<strong>复原开始于此</strong>；再暂停在魔方复原的那一帧，点击<strong>复原结束于此</strong>。这样 Cube Cam 只会读取复原部分，忽略观察时间。
           </>
         ) : (
           <>
-            Solve from{" "}
+            复原从{" "}
             {marks.start !== null ? (
               <button type="button" className="link" onClick={() => seek(marks.start!)}>
                 {fmtT(marks.start)}
               </button>
             ) : (
-              "the start of the video"
+              "视频开头"
             )}{" "}
-            to{" "}
+            到{" "}
             {marks.end !== null ? (
               <button type="button" className="link" onClick={() => seek(marks.end!)}>
                 {fmtT(marks.end)}
               </button>
             ) : (
-              "the end of the video"
+              "视频结尾"
             )}
             {marks.start !== null && marks.end !== null && marks.end > marks.start
-              ? ` (${(marks.end - marks.start).toFixed(2)} s).`
+              ? `（${(marks.end - marks.start).toFixed(2)} 秒）。`
               : marks.start !== null && marks.end !== null
-                ? ". The end is before the start: mark them again."
+                ? "结束时间早于开始时间，请重新标记。"
                 : "."}
           </>
         )}
@@ -618,7 +615,7 @@ export function VideoEditor({
   const parseEntry = (): string | null => {
     const m = entry.trim();
     if (!MOVE_RE.test(m)) {
-      setEntryError("Type one move, like R, U', F2, r, M or y.");
+      setEntryError("请输入单个转动，例如 R、U'、F2、r、M 或 y。");
       return null;
     }
     setEntryError(null);
@@ -697,14 +694,13 @@ export function VideoEditor({
     <div className="vid-editor">
       <header className="vid-head">
         <div>
-          <h2>Check your moves</h2>
+          <h2>核对步骤</h2>
           <p className="lede">
-            Play or step through the video. The 3D cube shows the moves so far; fix any move that doesn&apos;t
-            match what you did.
+            播放或逐帧查看视频。3D 魔方会同步显示到目前为止的步骤；哪一步和你实际做的不一样，就直接修改。
           </p>
         </div>
         <button type="button" className="btn-quiet" onClick={onNew}>
-          Use another video
+          换一个视频
         </button>
       </header>
 
@@ -712,16 +708,16 @@ export function VideoEditor({
         <div className="vid-left">
           <video ref={video} src={url} className={`vid-video${result.mirror ? " is-mirrored" : ""}`} playsInline muted onClick={toggle} />
           <div className="vid-controls">
-            <button type="button" className="btn" onClick={toggle} aria-label={playing ? "Pause" : "Play"}>
-              {playing ? "Pause" : "Play"}
+            <button type="button" className="btn" onClick={toggle} aria-label={playing ? "暂停" : "播放"}>
+              {playing ? "暂停" : "播放"}
             </button>
-            <button type="button" className="btn-quiet" onClick={() => { video.current?.pause(); seek(now - frame); }} aria-label="Back one frame">
-              ‹ Frame
+            <button type="button" className="btn-quiet" onClick={() => { video.current?.pause(); seek(now - frame); }} aria-label="上一帧">
+              ‹ 上一帧
             </button>
-            <button type="button" className="btn-quiet" onClick={() => { video.current?.pause(); seek(now + frame); }} aria-label="Forward one frame">
-              Frame ›
+            <button type="button" className="btn-quiet" onClick={() => { video.current?.pause(); seek(now + frame); }} aria-label="下一帧">
+              下一帧 ›
             </button>
-            <div className="vid-speed" role="radiogroup" aria-label="Speed">
+            <div className="vid-speed" role="radiogroup" aria-label="播放速度">
               {SPEEDS.map((s) => (
                 <button key={s} type="button" role="radio" aria-checked={speed === s} className={speed === s ? "is-on" : ""} onClick={() => setSpeed(s)}>
                   {s}×
@@ -735,7 +731,7 @@ export function VideoEditor({
             className="vid-timeline"
             role="slider"
             tabIndex={0}
-            aria-label="Video position"
+            aria-label="视频位置"
             aria-valuemin={0}
             aria-valuemax={duration}
             aria-valuenow={Number(now.toFixed(2))}
@@ -761,13 +757,13 @@ export function VideoEditor({
           </div>
           <div className="vid-marks">
             <button type="button" className="btn-quiet" onClick={() => setStart(now)}>
-              Solve starts here
+              复原开始于此
             </button>
             <button type="button" className="btn-quiet" onClick={() => setEnd(now)}>
-              Solve ends here
+              复原结束于此
             </button>
             <span>
-              Solve time <strong>{Math.max(0, end - start).toFixed(2)} s</strong> ({fmtT(start)} to {fmtT(end)})
+              复原用时 <strong>{Math.max(0, end - start).toFixed(2)} 秒</strong>（{fmtT(start)} 至 {fmtT(end)}）
             </span>
           </div>
         </div>
@@ -776,54 +772,54 @@ export function VideoEditor({
           <CubePlayer setup={setup} alg="" mask={mask} playKey="video" />
           <div className={`vid-badge ${verified ? "is-ok" : "is-off"}`} role="status">
             {check === null ? (
-              "Checking…"
+              "核对中…"
             ) : verified ? (
               <>
-                <strong>Solved state verified.</strong> These moves solve the scramble.
+                <strong>已确认复原。</strong>这些步骤能把打乱后的魔方复原。
               </>
             ) : (
               <>
-                <strong>Not solved yet.</strong> These moves don&apos;t end with a solved cube.
+                <strong>还没复原。</strong>按这些步骤做完后魔方不是复原状态。
               </>
             )}
           </div>
           {timed && (
             <p className="vid-note">
-              Each move is timed from the video using the moves you typed
-              {result.read_right ? `; ${Math.round(result.read_right * 100)}% of the stickers Cube Cam read fit them` : ""}.
-              Dashed moves happened between two readings, so their time is estimated from when the picture moves.
+              每一步的时间是按你填写的步骤从视频里对齐出来的
+              {result.read_right ? `；Cube Cam 读到的贴纸有 ${Math.round(result.read_right * 100)}% 与这些步骤吻合` : ""}。
+              虚线标记的步骤发生在两次读数之间，时间根据画面运动估算。
             </p>
           )}
           {!timed && result.sure != null && result.sure >= SURE && (
             <p className="vid-note">
-              Cube Cam is <strong>{Math.min(99, Math.round(result.sure * 100))}% sure</strong> that its guess got every move right.
+              Cube Cam 有 <strong>{Math.min(99, Math.round(result.sure * 100))}% 的把握</strong>认为推算出的每一步都正确。
             </p>
           )}
           {timed && lastLayer && <LastLayerNote ll={lastLayer} onSeek={(t) => { video.current?.pause(); seek(t); }} />}
           {timed && disagree.length > 0 && (
             <p className="vid-note">
-              The video doesn&apos;t match your moves around{" "}
+              视频在{" "}
               <button type="button" className="link" onClick={() => { video.current?.pause(); seek(disagree[0].t0); }}>
                 {fmtT(disagree[0].t0)}
               </button>{" "}
-              (after move {disagree[0].move}){disagree.length > 1 ? `, and ${disagree.length - 1} more time${disagree.length > 2 ? "s" : ""} after that` : ""}.
-              Look just before it for a typo; if the moves are right, a few frames were misread.
+              （第 {disagree[0].move} 步之后）附近与你的步骤对不上{disagree.length > 1 ? `，之后还有 ${disagree.length - 1} 处` : ""}。
+              请看看这一步之前有没有写错；如果步骤没错，就是有几帧读错了。
             </p>
           )}
           {jobId && (
             <button type="button" className="btn-quiet" onClick={() => void retime()} disabled={retiming} aria-busy={retiming}>
-              {retiming ? "Timing…" : timed ? "Re-time from video" : "Time these moves from the video"}
+              {retiming ? "计时中…" : timed ? "按视频重新计时" : "按视频给这些步骤计时"}
             </button>
           )}
           {retimeError && <p className="errors">{retimeError}</p>}
           {/* moves that solve the cube are rarely off; single misread frames would raise a false alarm */}
           {!timed && !verified && firstBad !== null && (
             <p className="vid-note">
-              The moves stop matching the video at{" "}
+              这些步骤从{" "}
               <button type="button" className="link" onClick={() => { video.current?.pause(); seek(firstBad); }}>
                 {fmtT(firstBad)}
-              </button>
-              . Look just before that point for a missing or wrong move.
+              </button>{" "}
+              开始和视频对不上。请看看那之前是不是漏了或写错了某一步。
             </p>
           )}
           {result.warnings.map((w, i) => (
@@ -832,20 +828,20 @@ export function VideoEditor({
             </p>
           ))}
           <button type="button" className="btn btn-solve btn-hot" onClick={analyze} disabled={!verified}>
-            Analyze this solve
+            分析这次复原
           </button>
-          {!verified && <p className="vid-note">Analysis opens once the moves solve the cube.</p>}
+          {!verified && <p className="vid-note">步骤能复原魔方后才可以开始分析。</p>}
         </div>
       </div>
 
       <section className="vid-moves" aria-labelledby="vid-moves-h">
         <div className="vid-moves-head">
-          <h2 id="vid-moves-h">Moves ({sorted.length})</h2>
+          <h2 id="vid-moves-h">步骤（{sorted.length}）</h2>
           <p className="vid-note">
-            {lowConf > 0 ? `${lowConf} guessed with low confidence (dashed). ` : ""}Pick a move to jump to it.
+            {lowConf > 0 ? `有 ${lowConf} 步置信度较低（虚线标记）。` : ""}点击某一步可以跳到对应时间。
           </p>
           <button type="button" className="btn-quiet" onClick={() => setText(text === null ? sorted.map((m) => `${m.move}@${m.t.toFixed(2)}`).join(" ") : null)}>
-            {text === null ? "Edit as text" : "Back to the list"}
+            {text === null ? "以文本编辑" : "返回列表"}
           </button>
         </div>
 
@@ -872,15 +868,15 @@ export function VideoEditor({
           </ol>
         ) : (
           <div className="vid-text">
-            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={6} spellCheck={false} aria-label="Moves as text" />
+            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={6} spellCheck={false} aria-label="文本格式的步骤" />
             <button type="button" className="btn" onClick={applyText}>
-              Use these moves
+              使用这些步骤
             </button>
           </div>
         )}
 
         <div className="vid-edit">
-          <div className="vid-keypad" aria-label="Move keys">
+          <div className="vid-keypad" aria-label="转动按键">
             {KEYPAD.map((k) => (
               <button key={k} type="button" onClick={() => setEntry(k)}>
                 {k}
@@ -894,7 +890,7 @@ export function VideoEditor({
             </button>
           </div>
           <label className="sr-only" htmlFor="vid-entry">
-            Move
+            转动
           </label>
           <input
             id="vid-entry"
@@ -908,13 +904,13 @@ export function VideoEditor({
             autoCapitalize="off"
           />
           <button type="button" className="btn" onClick={insert}>
-            Insert at {fmtT(now)}
+            在 {fmtT(now)} 插入
           </button>
           <button type="button" className="btn-quiet" onClick={replace} disabled={sel === null}>
-            Replace picked
+            替换选中
           </button>
           <button type="button" className="btn-quiet" onClick={remove} disabled={sel === null}>
-            Delete picked
+            删除选中
           </button>
         </div>
         {entryError && <p className="errors">{entryError}</p>}
@@ -926,7 +922,7 @@ export function VideoEditor({
 const pctFit = (x: number) => `${Math.round(x * 100)}%`;
 
 function steps(o: LastLayerOption) {
-  return [...o.oll, ...o.pll].map((s) => s.name).join(", then ");
+  return [...o.oll, ...o.pll].map((s) => s.name).join("，然后 ");
 }
 
 /** What the algorithm list and the video say about the last layer. */
@@ -941,39 +937,34 @@ function LastLayerNote({ ll, onSeek }: { ll: LastLayer; onSeek: (t: number) => v
   if (ll.filled && b) {
     body = (
       <>
-        <strong>Last layer filled in.</strong> You typed up to the end of F2L ({at}). Cube Cam worked out the cases and
-        picked the way the video fits best: {steps(b)} ({b.move_count} moves, {pctFit(b.fit)} fit). It solves the cube.
+        <strong>最后一层已补全。</strong>你只填到了 F2L 结束（{at}）。Cube Cam 推算出了 OLL 和 PLL 的情况，并挑选了和视频最吻合的做法：{steps(b)}（{b.move_count} 步，吻合度 {pctFit(b.fit)}），能把魔方复原。
         {ll.mode === "unclear"
-          ? " The video doesn't show the last layer clearly, so this is a guess: type your OLL and PLL if you did them differently."
+          ? " 视频里最后一层看不太清楚，这只是猜测：如果你做的 OLL、PLL 不一样，请自己填写。"
           : !ll.sure && ll.second
-            ? ` The video can't clearly tell it from ${steps(ll.second)} (${pctFit(ll.second.fit)}), so check it, or type your OLL and PLL.`
+            ? ` 视频里分辨不出它和 ${steps(ll.second)}（{pctFit(ll.second.fit)}）的区别，请核对一下，或者自己填写 OLL 和 PLL。`
             : ""}
       </>
     );
   } else if (ll.mode === "verified" && ll.typed_fit != null) {
     body = (
       <>
-        <strong>Last layer checked twice.</strong> Your OLL and PLL solve the cube, and the video fits them (
-        {pctFit(ll.typed_fit)}) better than any of the algorithm-list ways{b ? `, the closest being ${steps(b)} (${pctFit(b.fit)})` : ""}.
+        <strong>最后一层经过双重核对。</strong>你填写的 OLL 和 PLL 能把魔方复原，而且视频与它们的吻合度（{pctFit(ll.typed_fit)}）高于公式库里任何做法{b ? `，最接近的是 ${steps(b)}（{pctFit(b.fit)}）` : ""}。
       </>
     );
   } else if (ll.mode === "mismatch" && b && ll.typed_fit != null) {
     body = (
       <>
-        <strong>Check your last layer.</strong> Your OLL and PLL solve the cube, but the video fits {steps(b)} better (
-        {pctFit(b.fit)} against {pctFit(ll.typed_fit)} for your moves). You may have typed a different algorithm from
-        the one you did.
+        <strong>请核对最后一层。</strong>你填写的 OLL 和 PLL 能把魔方复原，但视频和 {steps(b)} 更吻合（吻合度 {pctFit(b.fit)}，你的步骤是 {pctFit(ll.typed_fit)}）。你实际做的可能是另一条公式。
       </>
     );
   } else if (ll.mode === "suggest" && b) {
     body = (
       <>
-        <strong>Your last layer doesn&apos;t solve the cube.</strong> From the end of F2L ({at}) the video fits {steps(b)}{" "}
-        best: <code>{b.moves}</code>
+        <strong>你填写的最后一层不能复原魔方。</strong>从 F2L 结束的位置（{at}）开始，视频与 {steps(b)}{" "}最吻合：<code>{b.moves}</code>
       </>
     );
   } else if (ll.mode === "unclear" && ll.typed_fit != null) {
-    body = <>The video doesn&apos;t show the last layer clearly enough to check your OLL and PLL against it.</>;
+    body = <>视频里最后一层不够清晰，无法用来核对你的 OLL 和 PLL。</>;
   }
   return body ? <p className="vid-note vid-ll">{body}</p> : null;
 }

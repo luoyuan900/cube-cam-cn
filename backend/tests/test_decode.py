@@ -186,7 +186,7 @@ def test_the_wrong_scramble_is_pointed_out(monkeypatch):
     monkeypatch.setattr(decode, "BEAM", 40)
     monkeypatch.setattr(jobs, "scan_video", lambda *a, **k: scan)
     r = jobs.guessed_result(jobs.Job("a", "D L2 F' R2 B U' L D2 R F2 U B' L2 D' F R' U2 B2"), "x.mp4")
-    assert any("scramble" in w for w in r["warnings"])
+    assert any("打乱公式" in w for w in r["warnings"])
 
 
 def test_cubecheck_failing_doesnt_stop_the_analysis(monkeypatch):

@@ -3,13 +3,13 @@ import { ApiError, api, type SavedSolve, type Trends } from "../api";
 import { ANALYZE_HANDOFF } from "./VideoPage";
 
 const SERIES = [
-  { key: "time", label: "Solve time", color: "#020826" },
-  { key: "pause_time", label: "Paused", color: "#a07c3c" },
+  { key: "time", label: "复原用时", color: "#020826" },
+  { key: "pause_time", label: "停顿", color: "#a07c3c" },
 ] as const;
 
 function when(iso: string) {
   const d = new Date(iso);
-  return d.toLocaleString(undefined, {
+  return d.toLocaleString("zh-CN", {
     day: "numeric",
     month: "short",
     hour: "2-digit",
@@ -69,7 +69,7 @@ function ProgressChart({ solves }: { solves: SavedSolve[] }) {
             </span>
           ))}
         </span>
-        <span className="hist-unit">seconds, by solve, oldest first</span>
+        <span className="hist-unit">单位：秒，按保存顺序从左到右</span>
       </figcaption>
       <div className="hist-plot" ref={box} onMouseLeave={() => setHover(null)}>
         <svg
@@ -77,7 +77,7 @@ function ProgressChart({ solves }: { solves: SavedSolve[] }) {
           width={W}
           height={H}
           role="img"
-          aria-label={`Solve time and paused time over your last ${n} solves`}
+          aria-label={`最近 ${n} 次复原的用时与停顿时间`}
         >
           {ticks.map((t) => (
             <g key={t}>
@@ -148,15 +148,15 @@ function ProgressChart({ solves }: { solves: SavedSolve[] }) {
               transform: `translateX(${hover > n / 2 ? "-105%" : "5%"})`,
             }}
           >
-            <strong>Solve {hover + 1}</strong>
+            <strong>第 {hover + 1} 次</strong>
             <span>{when(h.created_at)}</span>
             <span>
               <i style={{ background: SERIES[0].color }} aria-hidden="true" />
-              Solve time {sec(h.time)} s
+              复原用时 {sec(h.time)} 秒
             </span>
             <span>
               <i style={{ background: SERIES[1].color }} aria-hidden="true" />
-              Paused {sec(h.pause_time)} s{h.pauses != null ? ` (${h.pauses} stops)` : ""}
+              停顿 {sec(h.pause_time)} 秒{h.pauses != null ? `（${h.pauses} 次停顿）` : ""}
             </span>
           </div>
         )}
@@ -179,7 +179,7 @@ function Spark({ values, label }: { values: number[]; label: string }) {
       height={H}
       viewBox={`0 0 ${W} ${H}`}
       role="img"
-      aria-label={`${label}, oldest first: ${values.map((v) => v.toFixed(1)).join(", ")} s`}
+      aria-label={`${label}，由早到晚：${values.map((v) => v.toFixed(1)).join("、")} 秒`}
     >
       <polyline
         points={values.map((v, i) => `${x(i)},${y(v)}`).join(" ")}
@@ -190,7 +190,7 @@ function Spark({ values, label }: { values: number[]; label: string }) {
       />
       {values.map((v, i) => (
         <circle key={i} cx={x(i)} cy={y(v)} r={i === values.length - 1 ? 3 : 2} fill="#716040">
-          <title>{`Solve ${i + 1}: ${v.toFixed(2)} s`}</title>
+          <title>{`第 ${i + 1} 次：${v.toFixed(2)} 秒`}</title>
         </circle>
       ))}
     </svg>
@@ -200,9 +200,9 @@ function Spark({ values, label }: { values: number[]; label: string }) {
 function StepTrends({ t }: { t: Trends }) {
   return (
     <section className="trends" aria-labelledby="trends-h">
-      <h2 id="trends-h">Your steps</h2>
+      <h2 id="trends-h">各阶段表现</h2>
       <p className="note">
-        What's typical across your last {t.solves} solves (the middle value, so one bad solve doesn't decide it).
+        最近 {t.solves} 次复原的典型水平（取中位数，不会被某一次失误带偏）。
       </p>
       {t.notes.length > 0 && (
         <ul className="trend-notes">
@@ -216,15 +216,15 @@ function StepTrends({ t }: { t: Trends }) {
       )}
       <div className="table-wrap">
         <table className="phase-table trend-table">
-          <caption className="sr-only">Typical time, share of the solve, pauses and moves for each step</caption>
+          <caption className="sr-only">各阶段的典型用时、占比、停顿和步数</caption>
           <thead>
             <tr>
-              <th scope="col">Step</th>
-              <th scope="col">Time</th>
-              <th scope="col">Share of solve</th>
-              <th scope="col">Paused</th>
-              <th scope="col">Moves</th>
-              <th scope="col">Each solve</th>
+              <th scope="col">阶段</th>
+              <th scope="col">用时</th>
+              <th scope="col">占整次复原</th>
+              <th scope="col">停顿</th>
+              <th scope="col">步数</th>
+              <th scope="col">每次走势</th>
             </tr>
           </thead>
           <tbody>
@@ -236,7 +236,7 @@ function StepTrends({ t }: { t: Trends }) {
                     {r.title}
                     {r.two_look != null && r.two_look > 0 && (
                       <span className="row-case">
-                        2-look in {r.two_look} of {t.solves}
+                        {t.solves} 次中有 {r.two_look} 次分两步
                       </span>
                     )}
                   </th>
@@ -248,13 +248,13 @@ function StepTrends({ t }: { t: Trends }) {
                         <b style={{ left: `${Math.min(100, r.typical_share * 100 * 1.6)}%` }} />
                       </span>
                       <span className={over ? "is-over" : undefined}>{Math.round(r.share * 100)}%</span>
-                      <span className="share-typ">typical {Math.round(r.typical_share * 100)}%</span>
+                      <span className="share-typ">典型 {Math.round(r.typical_share * 100)}%</span>
                     </span>
                   </td>
                   <td>{r.avg_pause.toFixed(2)}</td>
                   <td>{Math.round(r.avg_moves)}</td>
                   <td>
-                    <Spark values={r.times} label={`${r.title} time per solve`} />
+                    <Spark values={r.times} label={`${r.title}每次用时`} />
                   </td>
                 </tr>
               );
@@ -264,14 +264,14 @@ function StepTrends({ t }: { t: Trends }) {
       </div>
       {t.pairs.length > 0 && (
         <p className="tl-key">
-          F2L pairs, in the order you solve them:{" "}
+          F2L 各组按完成先后排列：{" "}
           {t.pairs.map((p, i) => (
             <span key={p.title}>
               {i > 0 && ", "}
-              {p.title.toLowerCase()} {p.avg_time.toFixed(2)} s ({p.avg_pause.toFixed(2)} paused)
+              {p.title} {p.avg_time.toFixed(2)} 秒（停顿 {p.avg_pause.toFixed(2)} 秒）
             </span>
           ))}
-          . The bar shows your share of the solve; the mark is what's typical for CFOP.
+          . 进度条显示该阶段占整次复原的比例，竖线是 CFOP 的典型比例。
         </p>
       )}
     </section>
@@ -320,7 +320,7 @@ export function HistoryPage() {
           solution: full.solution ?? "",
           total: full.total_time != null ? String(full.total_time) : "",
           savedId: full.id,
-          note: `Saved solve from ${when(full.created_at)}.`,
+          note: `来自历史记录的复原（${when(full.created_at)} 保存）。`,
         }),
       );
       window.location.hash = "#/solve";
@@ -331,7 +331,7 @@ export function HistoryPage() {
   };
 
   const remove = async (s: SavedSolve) => {
-    if (!window.confirm(`Delete the ${s.time != null ? `${sec(s.time)} s ` : ""}solve from ${when(s.created_at)}? This can't be undone.`)) return;
+    if (!window.confirm(`确定要删除 ${when(s.created_at)}${s.time != null ? `、用时 ${sec(s.time)} 秒的` : ""}这次复原吗？删除后无法恢复。`)) return;
     setBusy(s.id);
     setActing("delete");
     try {
@@ -346,8 +346,8 @@ export function HistoryPage() {
 
   return (
     <div className="history">
-      <h1>Solve history</h1>
-      <p className="lede">Every solve you analyze is saved here.</p>
+      <h1>复原历史</h1>
+      <p className="lede">每次分析成功的复原都会自动保存在这里。</p>
       {error && (
         <div className="errors" role="alert">
           <p>{error}</p>
@@ -355,12 +355,12 @@ export function HistoryPage() {
       )}
       {solves && solves.length === 0 && (
         <div className="empty">
-          <h2>No saved solves yet</h2>
+          <h2>还没有保存的复原</h2>
           <p>
-            Analyze a solve, typed or from a video, and it's saved here by itself with your times and pauses.
+            分析一次复原（手动输入步骤或视频分析都行），它会连同用时和停顿自动保存在这里。
           </p>
           <a className="btn btn-hot" href="#/solve">
-            Analyze a solve
+            去分析一次复原
           </a>
         </div>
       )}
@@ -368,39 +368,39 @@ export function HistoryPage() {
         <>
           <dl className="stats hist-stats">
             <div>
-              <dt>Solves</dt>
+              <dt>复原次数</dt>
               <dd>{solves.length}</dd>
             </div>
             <div className="is-hot">
-              <dt>Best</dt>
+              <dt>最佳</dt>
               <dd>{sec(best)}</dd>
             </div>
             <div>
-              <dt>Average of 5</dt>
+              <dt>5 次平均</dt>
               <dd>{avg5 != null ? avg5.toFixed(2) : "–"}</dd>
             </div>
             <div>
-              <dt>Paused, last 5</dt>
+              <dt>最近 5 次停顿占比</dt>
               <dd>{pauseShare != null ? `${Math.round(pauseShare * 100)}%` : "–"}</dd>
             </div>
           </dl>
-          {avg5 == null && <p className="note">The average of 5 shows once you have saved five timed solves.</p>}
+          {avg5 == null && <p className="note">保存满 5 次带用时的复原后，这里会显示 5 次平均（去掉最好和最差）。</p>}
           {timed.length > 0 && <ProgressChart solves={timed} />}
           {trends && <StepTrends t={trends} />}
           <div className="table-wrap">
             <table className="phase-table hist-table">
-              <caption className="sr-only">Saved solves, newest first</caption>
+              <caption className="sr-only">已保存的复原，最新的在最前面</caption>
               <thead>
                 <tr>
-                  <th scope="col">Saved</th>
-                  <th scope="col">Time</th>
-                  <th scope="col">Moves</th>
+                  <th scope="col">保存时间</th>
+                  <th scope="col">用时</th>
+                  <th scope="col">步数</th>
                   <th scope="col">TPS</th>
-                  <th scope="col">Paused</th>
-                  <th scope="col">Score</th>
-                  <th scope="col">From</th>
+                  <th scope="col">停顿</th>
+                  <th scope="col">评分</th>
+                  <th scope="col">来源</th>
                   <th scope="col">
-                    <span className="sr-only">Actions</span>
+                    <span className="sr-only">操作</span>
                   </th>
                 </tr>
               </thead>
@@ -413,7 +413,7 @@ export function HistoryPage() {
                     <td>{sec(s.tps, 1)}</td>
                     <td>{s.pause_time == null ? "–" : `${s.pause_time.toFixed(2)} (${s.pauses})`}</td>
                     <td>{sec(s.score, 1)}</td>
-                    <td>{s.source === "video" ? "Video" : "Typed"}</td>
+                    <td>{s.source === "video" ? "视频" : "手动"}</td>
                     <td>
                       <div className="hist-actions">
                         <button
@@ -423,7 +423,7 @@ export function HistoryPage() {
                           disabled={busy === s.id}
                           aria-busy={busy === s.id && acting === "open"}
                         >
-                          Open
+                          打开
                         </button>
                         <button
                           type="button"
@@ -432,7 +432,7 @@ export function HistoryPage() {
                           disabled={busy === s.id}
                           aria-busy={busy === s.id && acting === "delete"}
                         >
-                          Delete
+                          删除
                         </button>
                       </div>
                     </td>

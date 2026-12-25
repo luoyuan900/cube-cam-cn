@@ -11,7 +11,7 @@ type Props = {
 };
 
 const PHASES: { key: string; label: string; match: Step["phase"][] }[] = [
-  { key: "cross", label: "Cross", match: ["cross"] },
+  { key: "cross", label: "十字", match: ["cross"] },
   { key: "f2l", label: "F2L", match: ["f2l"] },
   { key: "oll", label: "OLL", match: ["oll"] },
   { key: "pll", label: "PLL", match: ["pll", "auf"] },
@@ -31,7 +31,7 @@ function CopyButton({ text }: { text: string }) {
         window.setTimeout(() => setDone(false), 1500);
       }}
     >
-      {done ? "Copied" : "Copy moves"}
+      {done ? "已复制" : "复制步骤"}
     </button>
   );
 }
@@ -81,14 +81,14 @@ export function SolutionPanel({ cfop, optimal, optimalNote }: Props) {
   );
 
   return (
-    <section className="solution" aria-label="Solution">
+    <section className="solution" aria-label="解法">
       <div className="solution-side">
         {view && <CubePlayer setup={view.setup} alg={view.alg} mask={view.mask} playKey={`${view.key}-${playCount}`} autoplay={playCount > 0} onMoveIndex={setActive} />}
         {cfop && !cfop.exact_colors && (
-          <p className="note">Your colour scheme isn't the standard one, so the 3D cube shows the same position in standard colours.</p>
+          <p className="note">你的配色不是标准配色，所以 3D 魔方会用标准配色展示相同的位置。</p>
         )}
 
-        <div className="tabs" role="tablist" aria-label="Solution type">
+        <div className="tabs" role="tablist" aria-label="解法类型">
           <button role="tab" aria-selected={tab === "cfop"} className="tab" onClick={() => { setTab("cfop"); setActive(null); }} disabled={!cfop}>
             CFOP <span className="tab-count">{cfop ? cfop.total_moves : "–"}</span>
           </button>
@@ -100,13 +100,13 @@ export function SolutionPanel({ cfop, optimal, optimalNote }: Props) {
             disabled={!optimal}
             title={optimal ? undefined : optimalNote ?? undefined}
           >
-            Shortest <span className="tab-count">{optimal ? optimal.length : "–"}</span>
+            最短解 <span className="tab-count">{optimal ? optimal.length : "–"}</span>
           </button>
         </div>
 
         {tab === "cfop" && cfop && (
           <>
-            <div className="split" aria-label="Moves per phase">
+            <div className="split" aria-label="各阶段步数">
               {split.map((p) => (
                 <div key={p.key} className={`split-seg seg-${p.key}`} style={{ flexGrow: Math.max(p.moves, 1) }}>
                   <span className="split-label">{p.label}</span>
@@ -115,18 +115,18 @@ export function SolutionPanel({ cfop, optimal, optimalNote }: Props) {
               ))}
             </div>
             <p className="summary">
-              {cfop.total_moves} moves{cfop.total_rotations ? `, ${cfop.total_rotations} rotation${cfop.total_rotations > 1 ? "s" : ""}` : ""}.
-              Pick a step to watch just that part.
+              {cfop.total_moves} 步{cfop.total_rotations ? `，${cfop.total_rotations} 次整体转动` : ""}。
+              点击某一步可以只播放那一部分。
             </p>
             <div className="row-actions">
-              {playBtn(`Play ${sel < 0 ? "solution" : "step"}`)}
+              {playBtn(sel < 0 ? "播放完整解法" : "播放这一步")}
               <CopyButton text={cfop.moves.join(" ")} />
             </div>
           </>
         )}
         {tab === "shortest" && optimal && (
           <div className="row-actions">
-            {playBtn("Play solution")}
+            {playBtn("播放解法")}
             <CopyButton text={optimal.moves.join(" ")} />
           </div>
         )}
@@ -138,7 +138,7 @@ export function SolutionPanel({ cfop, optimal, optimalNote }: Props) {
           <ol className="steps">
             <li>
               <button className={`step${sel === -1 ? " is-sel" : ""}`} onClick={() => pick(-1)} aria-pressed={sel === -1}>
-                <span className="step-title">Whole solution</span>
+                <span className="step-title">完整解法</span>
                 <span className="step-count">{cfop.total_moves}</span>
                 <MoveList moves={cfop.moves} active={sel === -1 ? active : null} />
               </button>
@@ -147,8 +147,8 @@ export function SolutionPanel({ cfop, optimal, optimalNote }: Props) {
               <li key={i}>
                 <button className={`step phase-${s.phase}${sel === i ? " is-sel" : ""}`} onClick={() => pick(i)} aria-pressed={sel === i}>
                   <span className="step-title">{s.title}</span>
-                  <span className="step-count">{s.phase === "inspection" ? "free" : s.move_count}</span>
-                  <MoveList moves={s.moves} empty="Skip" active={sel === i ? active : null} />
+                  <span className="step-count">{s.phase === "inspection" ? "不计步" : s.move_count}</span>
+                  <MoveList moves={s.moves} empty="跳过" active={sel === i ? active : null} />
                   <span className="step-text">{s.explanation}</span>
                 </button>
               </li>
@@ -159,7 +159,7 @@ export function SolutionPanel({ cfop, optimal, optimalNote }: Props) {
         {tab === "shortest" && optimal && (
           <>
             <p className="summary">
-              The fewest moves the computer found: {optimal.length}. Useful for checking a position, not for learning.
+              电脑找到的最少步数：{optimal.length}。适合用来验证魔方状态，不适合用来学习手法。
             </p>
             <p className="big-moves">
               <MoveList moves={optimal.moves} active={active} />

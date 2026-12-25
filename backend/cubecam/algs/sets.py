@@ -28,16 +28,16 @@ from .library import (
 
 # set code -> (title, what it does, number of cases)
 INFO = {
-    "F2L": ("F2L", "Insert a corner and edge pair into the front-right slot. Left slots use the mirror automatically.", 41),
-    "AF2L": ("Advanced F2L", "Insert a pair straight into the back-right slot without rotating. The back-left slot uses the mirror.", 41),
-    "OLL": ("OLL", "Make the whole top layer one colour.", 57),
-    "PLL": ("PLL", "Move the last-layer pieces to their places.", 21),
-    "COLL": ("COLL", "With the top edges oriented: orient and place the corners, keeping the edges oriented. Leaves an edge-only PLL.", 42),
-    "WV": ("Winter Variation", "Last pair connected in the top layer, one R U' R' from solved, top edges oriented: insert it and orient the corners. Leaves PLL.", 27),
-    "SV": ("Summer Variation", "Last pair split, one R U R' from solved, top edges oriented: insert it and orient the corners. Leaves PLL.", 27),
-    "VLS": ("VLS", "Valk last slot: like Winter Variation, but for every top-edge orientation: insert the connected pair and orient the whole last layer. Leaves PLL.", 216),
-    "OLLCP": ("OLLCP", "Orient the last layer and place its corners in one go. Leaves an edge-only PLL.", 329),
-    "ZBLL": ("ZBLL", "With the top edges oriented: solve the whole last layer in one algorithm.", 472),
+    "F2L": ("F2L", "把一组角块和棱块插入右前槽位；左前槽位会自动使用镜像公式。", 41),
+    "AF2L": ("进阶 F2L", "不用整体转动，直接把一组块插入右后槽位；左后槽位使用镜像公式。", 41),
+    "OLL": ("OLL", "把整个顶面变成同一种颜色。", 57),
+    "PLL": ("PLL", "把最后一层的块归位。", 21),
+    "COLL": ("COLL", "在顶面棱块朝向已对的前提下：一步完成顶层角块的朝向与位置，同时保持棱块朝向不变。完成后只剩棱块 PLL。", 42),
+    "WV": ("冬季变体 (WV)", "最后一组 F2L 已连好并位于顶层、差一步 R U' R' 即可入槽，且顶面棱块朝向已对：插入的同时完成顶面角块朝向。完成后只剩 PLL。", 27),
+    "SV": ("夏季变体 (SV)", "最后一组 F2L 已拆开、差一步 R U R' 即可入槽，且顶面棱块朝向已对：插入的同时完成顶面角块朝向。完成后只剩 PLL。", 27),
+    "VLS": ("VLS（Valk 最后一组）", "类似冬季变体，但覆盖所有顶面棱块朝向：插入已连好的最后一组，同时完成整个顶层的朝向。完成后只剩 PLL。", 216),
+    "OLLCP": ("OLLCP", "一步完成顶层所有块的朝向和角块归位。完成后只剩棱块 PLL。", 329),
+    "ZBLL": ("ZBLL", "在顶面棱块朝向已对的前提下：用一条公式直接解完整个最后一层。", 472),
 }
 ORDER = ["F2L", "AF2L", "OLL", "PLL", "COLL", "WV", "SV", "VLS", "OLLCP", "ZBLL"]
 INSERT = {"WV": "R U' R'", "VLS": "R U' R'", "SV": "R U R'"}

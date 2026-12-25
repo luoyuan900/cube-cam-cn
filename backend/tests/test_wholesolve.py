@@ -140,7 +140,7 @@ def test_an_unsure_answer_says_so(small, monkeypatch):
     monkeypatch.setattr(cubecheck, "scan", lambda *a, **k: (_scan(obs, motion), list(motion), blind))
     monkeypatch.setattr(jobs, "scan_video", lambda *a, **k: _scan(obs, motion))
     r = jobs.guessed_result(jobs.Job("a", scr), "x.mp4")
-    assert r["sure"] is None or r["sure"] < 0.85 and any("sure" in w for w in r["warnings"])
+    assert r["sure"] is None or r["sure"] < 0.85 and any("把握" in w for w in r["warnings"])
 
 
 @pytest.mark.parametrize("sure, want, ways", [

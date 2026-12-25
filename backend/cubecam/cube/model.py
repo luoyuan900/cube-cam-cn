@@ -24,7 +24,7 @@ SOLVED_RELATIVE = "".join(f * 9 for f in FACES)
 
 # Default (Western) colour scheme: face -> colour letter.
 DEFAULT_SCHEME = {"U": "W", "R": "R", "F": "G", "D": "Y", "L": "O", "B": "B"}
-COLOR_NAMES = {"W": "white", "Y": "yellow", "G": "green", "B": "blue", "R": "red", "O": "orange"}
+COLOR_NAMES = {"W": "白色", "Y": "黄色", "G": "绿色", "B": "蓝色", "R": "红色", "O": "橙色"}
 SOLVED_COLORS = "".join(DEFAULT_SCHEME[f] * 9 for f in FACES)
 
 CENTERS = {f: i * 9 + 4 for i, f in enumerate(FACES)}  # face -> centre facelet index
@@ -126,7 +126,7 @@ def split_move(move: str) -> tuple[str, int]:
     if m in _WIDE_LOWER:
         m = _WIDE_LOWER[m]
     if m not in _BASE:
-        raise ValueError(f"Unknown move: {move!r}")
+        raise ValueError(f"无法识别的转动：{move!r}")
     return m, power
 
 
@@ -224,7 +224,7 @@ def cubies(relative: str):
         cols = [relative[k] for k in fl]
         ori = next((o for o in range(3) if cols[o] in "UD"), None)
         if ori is None:
-            raise ValueError(f"corner {CORNER_NAMES[pos]} has no top or bottom colour (e.g. white or yellow)")
+            raise ValueError(f"角块 {CORNER_NAMES[pos]} 缺少顶面或底面颜色（例如白色或黄色）")
         c1, c2 = cols[(ori + 1) % 3], cols[(ori + 2) % 3]
         match = None
         for j in range(8):
@@ -234,8 +234,8 @@ def cubies(relative: str):
                 break
         if match is None:
             if frozenset(cols) in corner_ids:
-                raise ValueError(f"corner {CORNER_NAMES[pos]} has its colours in an impossible (mirrored) order")
-            raise ValueError(f"corner {CORNER_NAMES[pos]} has a colour combination that does not exist")
+                raise ValueError(f"角块 {CORNER_NAMES[pos]} 的颜色顺序不可能（被镜像了）")
+            raise ValueError(f"角块 {CORNER_NAMES[pos]} 的颜色组合不存在")
         cp.append(match)
         co.append(ori)
     for pos, fl in enumerate(EDGE_FACELETS):
@@ -247,7 +247,7 @@ def cubies(relative: str):
             elif (b, a) == (name[0], name[1]):
                 match, ori = j, 1
         if match is None:
-            raise ValueError(f"edge {EDGE_NAMES[pos]} has a colour combination that does not exist")
+            raise ValueError(f"棱块 {EDGE_NAMES[pos]} 的颜色组合不存在")
         ep.append(match)
         eo.append(ori)
     return cp, co, ep, eo

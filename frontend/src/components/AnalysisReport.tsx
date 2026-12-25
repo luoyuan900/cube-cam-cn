@@ -23,7 +23,7 @@ function AddTime({ onTime, busy }: { onTime: (t: string) => void; busy: boolean 
         if (ok) onTime(t.trim());
       }}
     >
-      <label htmlFor="add-time">Turns per second needs your solve time, in seconds.</label>
+      <label htmlFor="add-time">要计算手速（每秒步数），需要你的复原用时（秒）。</label>
       <div>
         <input
           id="add-time"
@@ -36,12 +36,12 @@ function AddTime({ onTime, busy }: { onTime: (t: string) => void; busy: boolean 
           aria-describedby={bad ? "add-time-error" : undefined}
         />
         <button type="submit" className="btn" disabled={busy} aria-busy={busy}>
-          {busy ? "Adding…" : "Add time"}
+          {busy ? "添加中…" : "添加用时"}
         </button>
       </div>
       {bad && (
         <p id="add-time-error" className="field-error">
-          Type the time as a number of seconds, like 14.82.
+          请用秒数填写用时，例如 14.82。
         </p>
       )}
     </form>
@@ -51,26 +51,26 @@ function AddTime({ onTime, busy }: { onTime: (t: string) => void; busy: boolean 
 function Score({ a, onTime, busy }: { a: Analysis; onTime?: (t: string) => void; busy: boolean }) {
   const s = a.summary;
   return (
-    <section className="score" aria-label="Summary">
+    <section className="score" aria-label="总结">
       <div className="score-main">
         <span className="score-num">{s.score != null ? s.score.toFixed(1) : "–"}</span>
         <span className="score-of">/ 10</span>
       </div>
       <dl className="stats">
         <div>
-          <dt>Time</dt>
+          <dt>用时</dt>
           <dd>{s.time != null ? s.time.toFixed(2) : "–"}</dd>
         </div>
         <div>
-          <dt>Moves</dt>
+          <dt>步数</dt>
           <dd>{s.moves}</dd>
         </div>
         <div>
-          <dt>Turns / s</dt>
+          <dt>手速（步/秒）</dt>
           <dd>{s.tps != null ? s.tps.toFixed(1) : "–"}</dd>
         </div>
         <div>
-          <dt>Rotations</dt>
+          <dt>整体转动</dt>
           <dd>{s.rotations}</dd>
         </div>
       </dl>
@@ -91,7 +91,7 @@ function Score({ a, onTime, busy }: { a: Analysis; onTime?: (t: string) => void;
       </ul>
       {!s.timed && (
         <p className="note">
-          Speed and pauses for each step need a time on every move: analyze a video of the solve, or type moves like R@0.52.
+          要查看每一步的手速和停顿，需要给每一步都标上时间：可以分析复原视频，或者像 R@0.52 这样写步骤。
         </p>
       )}
     </section>
@@ -103,8 +103,8 @@ function Timeline({ a, onPick }: { a: Analysis; onPick: (i: number) => void }) {
   if (!total || !a.times) return null;
   const segs = a.phases.map((p, i) => ({ p, i })).filter(({ p }) => p.key !== "inspection" && (p.time ?? 0) > 0);
   return (
-    <section aria-label="Timeline">
-      <h2>Timeline</h2>
+    <section aria-label="时间轴">
+      <h2>时间轴</h2>
       <div className="timeline">
         <div className="tl-bar">
           {segs.map(({ p, i }) => (
@@ -116,7 +116,7 @@ function Timeline({ a, onPick }: { a: Analysis; onPick: (i: number) => void }) {
               onClick={() => onPick(i)}
               title={`${p.title}: ${sec(p.time)}`}
             >
-              <span className="tl-label">{p.title.replace("F2L pair ", "P")}</span>
+              <span className="tl-label">{p.title.replace(/^F2L 第([\d、]+)组.*/, "P$1")}</span>
             </button>
           ))}
         </div>
@@ -127,13 +127,13 @@ function Timeline({ a, onPick }: { a: Analysis; onPick: (i: number) => void }) {
               <i
                 key={x.index}
                 style={{ left: `${at * 100}%`, width: `${(x.gap / total) * 100}%` }}
-                title={`${x.gap.toFixed(2)} s pause before ${x.before_move}`}
+                title={`${x.gap.toFixed(2)} 秒停顿，位于 ${x.before_move} 之前`}
               />
             );
           })}
         </div>
         <p className="tl-key">
-          Bar width is time. The marks under it are pauses, where no layer was turning ({a.pauses.length} in this solve).
+          色块宽度代表用时，下方标记代表没有转层时的停顿（本次复原共 {a.pauses.length} 次）。
         </p>
       </div>
     </section>
@@ -184,15 +184,15 @@ function PhaseRow({
             <div className="best">
               <span className={`best-count${better ? " is-better" : ""}`}>
                 {better
-                  ? `Best, ${alt.move_count} moves`
+                  ? `最佳：${alt.move_count} 步`
                   : alt.move_count === p.move_count
-                    ? `Yours is as short (${alt.move_count} moves)`
-                    : `Yours is shorter; the usual way is ${alt.move_count} moves`}
+                    ? `你的也一样短（${alt.move_count} 步）`
+                    : `你的更短；常规做法是 ${alt.move_count} 步`}
               </span>
-              <MoveList moves={alt.moves} empty="Already done" active={playing} />
+              <MoveList moves={alt.moves} empty="已完成" active={playing} />
               {alt.moves.length > 0 && (
-                <button type="button" className="btn-quiet btn-small" onClick={onPlayBest} aria-label={`Play the best way for ${p.title}`}>
-                  Play
+                <button type="button" className="btn-quiet btn-small" onClick={onPlayBest} aria-label={`播放 ${p.title} 的最优做法`}>
+                  播放
                 </button>
               )}
             </div>
@@ -244,7 +244,7 @@ export function AnalysisReport({ a, onTime, busy = false }: { a: Analysis; onTim
       ) : (
         <p className="verified">
           <span className="tick" aria-hidden="true" />
-          Moves checked: they solve this scramble, with the {a.summary.cross_color_name} cross.
+          已核对步骤：可以用{a.summary.cross_color_name}十字复原这次打乱。
         </p>
       )}
 
@@ -252,13 +252,13 @@ export function AnalysisReport({ a, onTime, busy = false }: { a: Analysis; onTim
 
       {a.top.length > 0 && (
         <section aria-labelledby="practise">
-          <h2 id="practise">What to practise</h2>
+          <h2 id="practise">练习建议</h2>
           <ol className="tips">
             {a.top.map((t, i) => (
               <li key={i}>
                 <div className="tip-head">
                   <span className="tip-title">{t.title}</span>
-                  <span className="tip-save">saves about {t.saves_s.toFixed(1)} s</span>
+                  <span className="tip-save">约节省 {t.saves_s.toFixed(1)} 秒</span>
                 </div>
                 <p>{t.detail}</p>
               </li>
@@ -270,7 +270,7 @@ export function AnalysisReport({ a, onTime, busy = false }: { a: Analysis; onTim
       <Timeline a={a} onPick={pick} />
 
       <section aria-labelledby="steps-h" className="phase-block">
-        <h2 id="steps-h">Step by step</h2>
+        <h2 id="steps-h">分步解析</h2>
         <div className="phase-grid">
           <div>
             <CubePlayer
@@ -283,11 +283,11 @@ export function AnalysisReport({ a, onTime, busy = false }: { a: Analysis; onTim
             />
             <div className="row-actions">
               <button type="button" className="btn" onClick={() => setPlayCount((n) => n + 1)}>
-                Play {phase ? (mode === "better" ? "better way" : "your moves") : "whole solve"}
+                {phase ? (mode === "better" ? "播放更优解法" : "播放你的步骤") : "播放整次复原"}
               </button>
               {phase && (
                 <button type="button" className="btn-quiet" onClick={() => pick(-1)}>
-                  Whole solve
+                  整次复原
                 </button>
               )}
             </div>
@@ -297,14 +297,14 @@ export function AnalysisReport({ a, onTime, busy = false }: { a: Analysis; onTim
               <table className="phase-table">
                 <thead>
                   <tr>
-                    <th scope="col">Step</th>
-                    <th scope="col">Moves</th>
+                    <th scope="col">步骤</th>
+                    <th scope="col">步数</th>
                     {a.summary.timed && (
                       <>
-                        <th scope="col">Time</th>
+                        <th scope="col">用时</th>
                         <th scope="col">TPS</th>
-                        <th scope="col">Recog.</th>
-                        <th scope="col">Paused</th>
+                        <th scope="col">识别</th>
+                        <th scope="col">停顿</th>
                       </>
                     )}
                   </tr>
@@ -325,10 +325,9 @@ export function AnalysisReport({ a, onTime, busy = false }: { a: Analysis; onTim
               </table>
             </div>
             <p className="tl-key">
-              Under each step is the best way to do it from where your cube was: for F2L the shortest checked way, for OLL and PLL the
-              algorithm in your list.
+              每一步下面都是从当时魔方状态出发的最佳做法：F2L 给出经过验证的最短做法，OLL 和 PLL 给出公式库里的公式。
               {a.summary.timed &&
-                " TPS: turns per second. Recog.: time before the first turn of the step. Paused: seconds with no turning in the step (number of stops)."}
+                " TPS：每秒步数。识别：这一步第一次转动前的思考时间。停顿：这一步里没有转动的时间（括号内为停顿次数）。"}
             </p>
           </div>
         </div>
@@ -344,9 +343,9 @@ export function AnalysisReport({ a, onTime, busy = false }: { a: Analysis; onTim
                   onClick={() => { setMode("yours"); setActive(null); }}
                   aria-pressed={mode === "yours"}
                 >
-                  Your moves <span>{phase.move_count}</span>
+                  你的步骤 <span>{phase.move_count}</span>
                 </button>
-                <MoveList moves={phase.moves} empty="Skip" active={mode === "yours" ? active : null} />
+                <MoveList moves={phase.moves} empty="跳过" active={mode === "yours" ? active : null} />
               </div>
               {phase.alternative && (
                 <div>
@@ -356,16 +355,16 @@ export function AnalysisReport({ a, onTime, busy = false }: { a: Analysis; onTim
                     onClick={() => { setMode("better"); setActive(null); }}
                     aria-pressed={mode === "better"}
                   >
-                    {phase.alternative.move_count < phase.move_count ? "Better way" : "Best known way"}{" "}
+                    {phase.alternative.move_count < phase.move_count ? "更优解法" : "已知最佳"}{" "}
                     <span>{phase.alternative.move_count}</span>
                   </button>
                   <MoveList moves={phase.alternative.moves} active={mode === "better" ? active : null} />
                   <p className="alt-note">
                     {phase.alternative.label}
-                    {phase.alternative.verified ? ", checked on your cube." : "."}
-                    {phase.alternative.move_count >= phase.move_count && " Your way was already as short."}
+                    {phase.alternative.verified ? "，已在你的魔方上验证。" : "。"}
+                    {phase.alternative.move_count >= phase.move_count && " 你的做法已经一样短。"}
                     {phase.alternative.fewest != null && phase.alternative.fewest < phase.alternative.move_count &&
-                      ` The fewest possible is ${phase.alternative.fewest}, with harder turns.`}
+                      ` 理论最少 ${phase.alternative.fewest} 步，但手法更难。`}
                   </p>
                 </div>
               )}
@@ -379,20 +378,20 @@ export function AnalysisReport({ a, onTime, busy = false }: { a: Analysis; onTim
         ) : (
           <div className="phase-detail">
             <MoveList moves={a.moves} active={active} />
-            <p className="note">Pick a step in the table to compare your moves with the best known way.</p>
+            <p className="note">点击表格里的某一步，对比你的做法和已知最佳做法。</p>
           </div>
         )}
       </section>
 
       {rest.length > 0 && (
         <section aria-labelledby="more-h">
-          <h2 id="more-h">More notes</h2>
+          <h2 id="more-h">更多建议</h2>
           <ul className="tips is-more">
             {rest.map((t, i) => (
               <li key={i}>
                 <div className="tip-head">
                   <span className="tip-title">{t.title}</span>
-                  <span className="tip-save">about {t.saves_s.toFixed(1)} s</span>
+                  <span className="tip-save">约 {t.saves_s.toFixed(1)} 秒</span>
                 </div>
                 <p>{t.detail}</p>
               </li>

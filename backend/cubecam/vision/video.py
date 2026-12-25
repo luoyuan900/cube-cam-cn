@@ -55,7 +55,7 @@ class VideoError(ValueError):
 def _open(path: str) -> cv2.VideoCapture:
     cap = cv2.VideoCapture(path)
     if not cap.isOpened():
-        raise VideoError("Cube Cam can't open that video. Use an MP4, MOV or WebM file.")
+        raise VideoError("Cube Cam 打不开这个视频，请使用 MP4、MOV 或 WebM 文件。")
     return cap
 
 
@@ -140,10 +140,10 @@ def scan_video(
     read_to = len(motion)
     n = max(read_to, n_total) if marked else read_to
     if read_to - i_from < 10:
-        raise VideoError("That video is too short or can't be read. Use an MP4, MOV or WebM file.")
+        raise VideoError("视频太短或者无法读取，请使用 MP4、MOV 或 WebM 文件。")
     warnings: list[str] = []
     if read_to - i_from >= max_frames:
-        warnings.append(f"Only {MAX_SECONDS // 60} minutes were read.")
+        warnings.append(f"只读取了前 {MAX_SECONDS // 60} 分钟。")
     motion[i_from] = motion[min(i_from + 1, read_to - 1)]
     motion += [0.0] * (n - read_to)
     i_to = read_to
@@ -201,7 +201,6 @@ def scan_video(
     cap.release()
     if len(obs) < 5:
         warnings.append(
-            "The cube's front face was hard to find in this video. Film it from the front, with the face "
-            "large in the picture and evenly lit."
+            "这个视频里不太容易找到魔方的正面。请正对魔方拍摄，让正面在画面里大一些，并且光线均匀。"
         )
     return VideoScan(fps, n / fps, width, height, n, obs, [round(x, 2) for x in motion], warnings)

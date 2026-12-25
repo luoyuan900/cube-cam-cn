@@ -110,7 +110,7 @@ def _swap(s, i, j):
 def test_validate_flipped_edge():
     # flip the UF edge: U8 <-> F2
     r = validate(_swap(SOLVED_COLORS, 7, 19))
-    assert not r.valid and any("flipped" in e for e in r.errors)
+    assert not r.valid and any("翻面" in e for e in r.errors)
 
 
 def test_validate_twisted_corner():
@@ -118,7 +118,7 @@ def test_validate_twisted_corner():
     s = list(SOLVED_COLORS)
     s[8], s[9], s[20] = s[20], s[8], s[9]
     r = validate("".join(s))
-    assert not r.valid and any("twisted" in e for e in r.errors)
+    assert not r.valid and any("扭转" in e for e in r.errors)
 
 
 def test_validate_swapped_edges():
@@ -129,13 +129,13 @@ def test_validate_swapped_edges():
     from cubecam.cube.model import to_colors
 
     r = validate(to_colors(bad))
-    assert not r.valid and any("swapped" in e for e in r.errors)
+    assert not r.valid and any("互换" in e for e in r.errors)
 
 
 def test_validate_wrong_counts():
     s = "W" + SOLVED_COLORS[1:9] + "W" + SOLVED_COLORS[10:]  # R1 painted white
     r = validate(s)
-    assert not r.valid and any("10 white" in e for e in r.errors)
+    assert not r.valid and any("白色贴纸有 10 张" in e for e in r.errors)
 
 
 def test_validate_impossible_piece():
@@ -143,5 +143,5 @@ def test_validate_impossible_piece():
     # but both corners now show their colours in a mirrored (impossible) order
     r = validate(_swap(SOLVED_COLORS, 8, 29))
     assert not r.valid
-    assert any("impossible" in e for e in r.errors)
+    assert any("镜像" in e for e in r.errors)
     assert r.bad_stickers

@@ -19,7 +19,7 @@ def solve_oll(cube: Cube, lib: Library) -> tuple[Entry | None, list[str], Cube]:
         return None, [], cube
     e = lib.oll.get(oll_key(rel))
     if e is None:
-        raise LastLayerError("No OLL algorithm in the library for this case")
+        raise LastLayerError("公式库里没有这个情况的 OLL 公式")
     moves = simplify(e.moves)
     new = cube.move(moves)
     if not ll_oriented(new.relative()):
@@ -37,7 +37,7 @@ def solve_pll(cube: Cube, lib: Library) -> tuple[Entry | None, list[str], list[s
         for a in AUFS[1:]:
             if cube.move(a).is_solved():
                 return None, [], parse(a), cube.move(a)
-        raise LastLayerError("No PLL algorithm in the library for this case")
+        raise LastLayerError("公式库里没有这个情况的 PLL 公式")
     body = simplify(parse(e.pre) + e.alg)
     auf = parse(e.post)
     new = cube.move(body + auf)

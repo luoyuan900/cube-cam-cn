@@ -61,7 +61,7 @@ export function CubeNet({ facelets, paint, bad, check, onPaint, onPick }: Props)
   };
 
   return (
-    <div className="net" role="group" aria-label="Cube colours, unfolded">
+    <div className="net" role="group" aria-label="魔方配色展开图">
       {FACES.map((face: Face, fi) => {
         const [x, y] = NET_POS[face];
         return (
@@ -70,15 +70,15 @@ export function CubeNet({ facelets, paint, bad, check, onPaint, onPick }: Props)
             className="net-face"
             style={{ gridColumn: x + 1, gridRow: y + 1 }}
             role="group"
-            aria-label={`${FACE_NAME[face]} face`}
+            aria-label={FACE_NAME[face]}
           >
             {Array.from({ length: 9 }, (_, k) => {
               const i = fi * 9 + k;
               const s = facelets[i] as Sticker;
               const center = k === 4;
               const label = center
-                ? `${FACE_NAME[face]} centre, ${COLOR_NAME[s as Color]}`
-                : `${FACE_NAME[face]} sticker ${k + 1}: ${s === "?" ? "empty" : COLOR_NAME[s as Color]}${check?.has(i) ? ", check this one" : ""}`;
+                ? `${FACE_NAME[face]}中心块，${COLOR_NAME[s as Color]}`
+                : `${FACE_NAME[face]}第 ${k + 1} 张贴纸：${s === "?" ? "未填" : COLOR_NAME[s as Color]}${check?.has(i) ? "，请核对" : ""}`;
               return (
                 <button
                   key={k}
@@ -89,7 +89,7 @@ export function CubeNet({ facelets, paint, bad, check, onPaint, onPick }: Props)
                   className={`sticker c-${s === "?" ? "none" : s}${center ? " is-center" : ""}${bad.has(i) ? " is-bad" : ""}${check?.has(i) && !bad.has(i) ? " is-check" : ""}`}
                   aria-label={label}
                   aria-disabled={center || undefined}
-                  title={center ? `${FACE_NAME[face]} (centre stays fixed)` : undefined}
+                  title={center ? `${FACE_NAME[face]}（中心块固定不变）` : undefined}
                   onClick={() => !center && onPaint(i, paint)}
                   onKeyDown={(e) => onKey(e, i)}
                 >
@@ -106,7 +106,7 @@ export function CubeNet({ facelets, paint, bad, check, onPaint, onPick }: Props)
 
 export function Palette({ paint, counts, onPick }: { paint: Color; counts: Record<string, number>; onPick: (c: Color) => void }) {
   return (
-    <div className="palette" role="radiogroup" aria-label="Paint colour">
+    <div className="palette" role="radiogroup" aria-label="选择要涂的颜色">
       {COLORS.map((c) => {
         const n = counts[c] ?? 0;
         return (
@@ -117,11 +117,11 @@ export function Palette({ paint, counts, onPick }: { paint: Color; counts: Recor
             aria-checked={paint === c}
             className={`swatch${paint === c ? " is-active" : ""}`}
             onClick={() => onPick(c)}
-            title={`${COLOR_NAME[c]} (key ${c})`}
+            title={`${COLOR_NAME[c]}（快捷键 ${c}）`}
           >
             <span className={`swatch-chip c-${c}`} aria-hidden="true" />
             <span className="swatch-name">{COLOR_NAME[c]}</span>
-            <span className={`swatch-count${n !== 9 ? " is-off" : ""}`} aria-label={`${n} of 9 placed`}>
+            <span className={`swatch-count${n !== 9 ? " is-off" : ""}`} aria-label={`已填 ${n}/9`}>
               {n}/9
             </span>
           </button>

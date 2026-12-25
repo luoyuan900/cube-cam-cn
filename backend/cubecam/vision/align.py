@@ -103,7 +103,7 @@ def align(
     except ValueError as exc:
         raise AlignError(str(exc)) from exc
     if not moves:
-        raise AlignError("Type the moves of your solve.")
+        raise AlignError("请填写你的复原步骤。")
     start_cube = Cube(SOLVED_COLORS).move(scr)
     states = [start_cube]
     for m in moves:
@@ -117,7 +117,7 @@ def align(
     held = [held[i] for i in keep]
     V = len(held)
     if V == 0:
-        raise AlignError("Cube Cam couldn't read the cube in this video, so it can't time the moves.")
+        raise AlignError("Cube Cam 在这个视频里读不到魔方，没法给步骤计时。")
     _, R, _ = _rotations()
     cost = np.ones((V, N))
     for i, v in enumerate(held):
@@ -248,7 +248,7 @@ def guess_last_layer(
         raise AlignError(str(exc)) from exc
     end = f2l_end(scr, moves)
     if end is None:
-        raise AlignError("Type your moves at least up to the end of F2L, so the last layer can be worked out.")
+        raise AlignError("请至少填写到 F2L 结束，才能推算最后一层。")
     k, color = end
     f2l_moves, typed_ll = moves[:k], moves[k:]
     typed_solves = bool(typed_ll) and scr.move(moves).is_solved()
@@ -266,7 +266,7 @@ def guess_last_layer(
 
     cands = [(o.describe(), o.moves) for o in opts]
     if typed_solves:
-        cands.append(({"label": "Your typed moves", "oll": [], "pll": [], "moves": fmt(typed_ll),
+        cands.append(({"label": "你填写的步骤", "oll": [], "pll": [], "moves": fmt(typed_ll),
                        "move_count": len([m for m in typed_ll if m[0] not in "xyz"]), "typed": True}, typed_ll))
     out = []
     for desc, mv in cands:

@@ -36,15 +36,15 @@ def parse_solution(text: str) -> list[TimedMove]:
         if "@" in tok:
             mv, _, t = tok.partition("@")
             if not re.fullmatch(r"\d+(\.\d+)?", t):
-                raise ParseError(f"Can't read the time in {tok!r}. Write it like R@1.25")
+                raise ParseError(f"无法识别 {tok!r} 里的时间，请写成 R@1.25 这样的格式")
         else:
             mv, t = tok, None
         if not mv:
-            raise ParseError(f"{tok!r} has a time but no move")
+            raise ParseError(f"{tok!r} 带了时间却没有写转动")
         try:
             moves = parse(mv)
         except ValueError:
-            raise ParseError(f"Can't read the move {mv!r}")
+            raise ParseError(f"无法识别转动 {mv!r}")
         for m in moves:
             raw.append((m, t))
 
@@ -59,8 +59,8 @@ def parse_solution(text: str) -> list[TimedMove]:
         untimed_turns = [m.move for m in out if m.t is None and m.move[0] not in "xyz"]
         if untimed_turns:
             raise ParseError(
-                f"Some turns have times and some don't (e.g. {untimed_turns[0]}). "
-                "Add a time to every turn, or to none. Rotations may stay without a time."
+                f"有些转动带了时间，有些没带（例如 {untimed_turns[0]}）。"
+                "请给每一步都加时间，或者都不加；整体旋转可以不写时间。"
             )
         # rotations often have no time: give them the time of the next timed move
         nxt = None
@@ -77,9 +77,9 @@ def parse_solution(text: str) -> list[TimedMove]:
                 last = m.t
         missing = sum(1 for m in out if m.t is None)
         if missing:
-            raise ParseError("Some moves have times and some don't; add a time to every turn or to none.")
+            raise ParseError("有些步骤带了时间，有些没带；请给每一步都加时间，或者都不加。")
     if timed:
         for a, b in zip(out, out[1:]):
             if b.t < a.t - 1e-9:
-                raise ParseError(f"Times must go up: {a.move}@{a.t:g} is followed by {b.move}@{b.t:g}.")
+                raise ParseError(f"时间必须递增：{a.move}@{a.t:g} 后面跟着 {b.move}@{b.t:g}。")
     return out

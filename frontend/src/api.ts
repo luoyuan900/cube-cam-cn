@@ -258,10 +258,10 @@ async function call<T>(path: string, body?: unknown, method?: string): Promise<T
       body: body === undefined ? undefined : form ? body : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(0, ["Can't reach the Cube Cam server. Is the backend running on port 8000?"]);
+    throw new ApiError(0, ["连不上 Cube Cam 服务器。请确认后端已经在 8000 端口启动。"]);
   }
   if (!res.ok) {
-    let errors = [`The server answered ${res.status}.`];
+    let errors = [`服务器返回了 ${res.status}。`];
     let bad: number[] = [];
     try {
       const data = await res.json();
@@ -336,7 +336,7 @@ export const api = {
   quickVideo: async (id: string) => {
     const url = `/api/video/upload/${id}/quick`;
     const r = await fetch(url, { headers: { Range: "bytes=0-0" } });
-    if (!r.ok) throw new Error("no quick copy");
+    if (!r.ok) throw new Error("没有可用的快速副本");
     return url;
   },
   analyzePrepared: (id: string, scramble: string, solution: string, start: number | null, end: number | null) => {

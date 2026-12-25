@@ -41,7 +41,7 @@ FACE_SIZE = 9
 def hex_to_rgb(h: str) -> tuple[int, int, int]:
     h = h.strip().lstrip("#")
     if len(h) != 6:
-        raise ValueError(f"Not a colour: #{h}")
+        raise ValueError(f"不是有效的颜色值：#{h}")
     return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
 
 
@@ -79,7 +79,7 @@ def _rotate_face(letters: list[str], k: int) -> list[str]:
 
 
 def _face_name(face: str, scheme: dict[str, str]) -> str:
-    return f"{COLOR_NAMES[scheme[face]]} face"
+    return f"{COLOR_NAMES[scheme[face]]}面"
 
 
 def _check_centres(centres: dict[str, np.ndarray], scheme: dict[str, str]) -> list[str]:
@@ -96,14 +96,14 @@ def _check_centres(centres: dict[str, np.ndarray], scheme: dict[str, str]) -> li
         if c != want and cost[r, want] > 1.3 * cost[r, c] + 4:
             seen = COLOR_NAMES[colours[c]]
             notes.append(
-                f"The {_face_name(f, scheme)} you scanned has {'an' if seen[0] in 'aeiou' else 'a'} {seen}-looking centre. "
-                f"Check that you showed the {COLOR_NAMES[scheme[f]]} face, then scan it again."
+                f"你扫描的{_face_name(f, scheme)}中心块看起来偏{COLOR_NAMES[colours[c]]}。"
+                f"请确认当时展示的是{COLOR_NAMES[scheme[f]]}面，然后重新扫描这一面。"
             )
     for a, b in combinations(faces, 2):
         if float(dist(centres[a], centres[b])) < 6:
             notes.append(
-                f"The {_face_name(a, scheme)} and {_face_name(b, scheme)} scans have the same centre colour. "
-                "One of them is probably the wrong face."
+                f"{_face_name(a, scheme)}和{_face_name(b, scheme)}扫到的中心块颜色一样，"
+                "其中一面很可能是拿错了。"
             )
     return notes
 
@@ -114,7 +114,7 @@ def classify(faces: dict[str, list[str] | None], scheme: dict[str, str] | None =
     present = [f for f in FACES if faces.get(f)]
     for f in present:
         if len(faces[f]) != FACE_SIZE:  # type: ignore[arg-type]
-            raise ValueError(f"Face {f} needs 9 colours, got {len(faces[f])}.")  # type: ignore[arg-type]
+            raise ValueError(f"{f} 面需要 9 个颜色，实际收到 {len(faces[f])} 个。")  # type: ignore[arg-type]
     if not present:
         return ScanResult("?" * 54, [None] * 54, [], [])
 
@@ -254,13 +254,13 @@ def _repair(letters, conf, C, pos, colours, scheme):
         fi = FACES.index(f)
         c = conf[fi * 9 : fi * 9 + 9]
         conf = conf[: fi * 9] + _rotate_face(c, k) + conf[fi * 9 + 9 :]
-        turn = {1: "a quarter turn", 2: "upside down", 3: "a quarter turn"}[k]
+        turn = {1: "顺时针转了 90°", 2: "上下颠倒了", 3: "逆时针转了 90°"}[k]
         changed = [fi * 9 + j for j in range(9) if j != 4]
         return (
             "".join(trial),
             changed,
-            f"The {COLOR_NAMES[scheme[f]]} face looked {turn} off, so Cube Cam turned it back. "
-            "Check it against your cube, or scan it again with the right edge on top.",
+            f"{COLOR_NAMES[scheme[f]]}面看起来{turn}，Cube Cam 已经帮你转正。"
+            "请对照实物检查一下，或者让正确的边朝上重新扫描这一面。",
             conf,
         )
 
@@ -297,6 +297,6 @@ def _repair(letters, conf, C, pos, colours, scheme):
     return (
         "".join(t),
         sorted(changed),
-        f"{n} stickers didn't fit a real cube, so Cube Cam swapped the likeliest mix-ups. They're marked; check them.",
+        f"有 {n} 张贴纸无法组成合法魔方，Cube Cam 已经交换了最可能错的几处。它们都被标记出来了，请核对。",
         conf,
     )

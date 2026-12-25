@@ -125,21 +125,21 @@ def example() -> dict:
 
     # ---- timings (invented): turning speed and pauses per phase
     lines: list[tuple[list[str], str, float, float]] = []  # moves, comment, pause before, seconds per move
-    lines.append((["x2"], "inspection", 0.0, 0.0))
-    lines.append((cross, "cross", 0.35, 0.21))
+    lines.append((["x2"], "观察", 0.0, 0.0))
+    lines.append((cross, "十字", 0.35, 0.21))
     f2l_pauses = [0.55, 1.15, 0.6, 1.4, 0.7, 0.6]
     for i, st in enumerate(f2l_steps):
-        label = "F2L: free a piece" if st.kind == "extract" else "F2L pair"
+        label = "F2L：取出一组" if st.kind == "extract" else "F2L 一组"
         lines.append((st.moves, label, f2l_pauses[i % len(f2l_pauses)], 0.25))
-    lines.append((eo[0], "OLL edges", 0.9, 0.15))
+    lines.append((eo[0], "OLL 棱块", 0.9, 0.15))
     if co[0]:
-        lines.append((co[0], "OLL corners", 0.55, 0.15))
+        lines.append((co[0], "OLL 角块", 0.55, 0.15))
     if cp[0]:
-        lines.append((cp[0], "PLL corners", 1.05, 0.14))
+        lines.append((cp[0], "PLL 角块", 1.05, 0.14))
     if ep[0]:
-        lines.append((ep[0], "PLL edges", 0.6, 0.14))
+        lines.append((ep[0], "PLL 棱块", 0.6, 0.14))
     if auf:
-        lines.append(([auf], "AUF", 0.25, 0.2))
+        lines.append(([auf], "调整顶层", 0.25, 0.2))
 
     t = 0.0
     text = []
@@ -158,5 +158,5 @@ def example() -> dict:
         "scramble": fmt(scramble),
         "solution": "\n".join(text),
         "total_time": round(t + 0.18, 2),
-        "note": "Example solve, made up for trying the analysis (not a real person's solve).",
+        "note": "示例复原：为了演示分析功能编造的步骤（不是真人的复原）。",
     }

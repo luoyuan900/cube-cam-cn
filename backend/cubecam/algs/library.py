@@ -156,6 +156,101 @@ def regrip(alg: list[str]) -> list[str]:
     return alg + invert(parse(rot)) if rot else alg
 
 
+_NAME_ZH = [
+    ("Both pieces in the top layer", "两块都在顶层"),
+    ("Corner in top, edge in slot", "角块在顶层、棱块在槽内"),
+    ("Corner in slot, edge in top", "角块在槽内、棱块在顶层"),
+    ("Both pieces in the slot", "两块都在槽内"),
+    ("Small lightning", "小闪电"),
+    ("Big lightning", "大闪电"),
+    ("Knight move", "马步"),
+    ("Square", "方块形"),
+    ("Fish", "小鱼"),
+    ("Awkward", "别扭"),
+    ("Dot", "点形"),
+]
+
+_GROUP_ZH = {
+    "Both pieces in the top layer": "两块都在顶层",
+    "Both pieces in the slot": "两块都在槽内",
+    "Corner in top, edge in slot": "角块在顶层、棱块在槽内",
+    "Corner in slot, edge in top": "角块在槽内、棱块在顶层",
+    "O (corners oriented)": "O 型（角块朝向已对）",
+    "Dot": "点形",
+    "Square": "方块形",
+    "Square Shape": "方块形",
+    "Small lightning": "小闪电形",
+    "Small Lightning Bolt": "小闪电形",
+    "Big lightning": "大闪电形",
+    "Big Lightning Bolt": "大闪电形",
+    "Fish": "小鱼形",
+    "Fish Shape": "小鱼形",
+    "Knight move": "马步形",
+    "Knight Move Shape": "马步形",
+    "Cross": "十字形",
+    "Corners oriented": "角块朝向已对",
+    "Corners Oriented": "角块朝向已对",
+    "Awkward": "别扭形",
+    "Awkward Shape": "别扭形",
+    "C shape": "C 形",
+    "C Shape": "C 形",
+    "I shape": "I 形",
+    "I Shape": "I 形",
+    "L shape": "L 形",
+    "P shape": "P 形",
+    "P Shape": "P 形",
+    "Small L Shape": "小 L 形",
+    "T shape": "T 形",
+    "T Shape": "T 形",
+    "W shape": "W 形",
+    "W Shape": "W 形",
+    "Edges oriented (OCLL)": "棱块朝向已对（OCLL）",
+    "Edges oriented (WV)": "棱块朝向已对（WV）",
+    "Adjacent corner swap": "相邻角块交换",
+    "Adjacent Corner Swap": "相邻角块交换",
+    "Diagonal corner swap": "对角交换",
+    "Diagonal Corner Swap": "对角交换",
+    "Corners only": "仅角块",
+    "Edges only": "仅棱块",
+    "Edges Only": "仅棱块",
+    "G perms": "G-perm 系列",
+    "Sune (OCLL)": "小鱼 Sune（OCLL）",
+    "Antisune (OCLL)": "反小鱼 Antisune（OCLL）",
+    "Bowtie (OCLL)": "领结 Bowtie（OCLL）",
+    "Chameleon (OCLL)": "变色龙 Chameleon（OCLL）",
+    "Headlights (OCLL)": "车灯 Headlights（OCLL）",
+    "H (OCLL)": "H 型（OCLL）",
+    "Pi (OCLL)": "π 型 Pi（OCLL）",
+    "Mohawk / H": "莫霍克 / H",
+}
+
+
+def _zh_name(name: str) -> str:
+    for en, zh in _NAME_ZH:
+        name = name.replace(en, zh)
+    import re
+
+    if re.fullmatch(r"[A-Z] \d+", name):
+        name = f"{name[0]} 形 {name[2:]}"
+    for en, zh in _GROUP_ZH.items():
+        if name == en:
+            return zh
+    return name
+
+
+def _zh_group(group: str) -> str:
+    if group in _GROUP_ZH:
+        return _GROUP_ZH[group]
+    if group.startswith("Flipped "):
+        return "翻面：" + group[8:]
+    import re
+
+    m = re.fullmatch(r"(\d) corners twisted", group)
+    if m:
+        return f"{m.group(1)} 个角块扭转"
+    return group
+
+
 def _load_set(name: str, path: Path | None = None, raw: dict | None = None) -> list[Case]:
     if raw is None:
         path = path or DATA_DIR / f"{name.lower()}.json"
@@ -167,8 +262,8 @@ def _load_set(name: str, path: Path | None = None, raw: dict | None = None) -> l
             Case(
                 set=raw["set"],
                 id=c["id"],
-                name=c.get("name", c["id"]),
-                group=c.get("group", ""),
+                name=_zh_name(c.get("name", c["id"])),
+                group=_zh_group(c.get("group", "")),
                 algs=algs,
                 preferred=c.get("preferred", 0),
                 slot=c.get("slot", "FR"),

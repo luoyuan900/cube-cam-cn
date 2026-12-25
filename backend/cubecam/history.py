@@ -167,7 +167,7 @@ def _change(con: sqlite3.Connection, cfg: tuple[str, str] | None, old: sqlite3.R
         try:
             _call(cfg, "PATCH", f"solves?id=eq.{int(old['id'])}", _to_remote(row), prefer="return=minimal")
         except Exception as exc:
-            raise StoreError("Supabase can't be reached, so the saved solve wasn't changed. Try again when you're online.") from exc
+            raise StoreError("无法连接 Supabase，保存的记录没有改动。请联网后再试。") from exc
     _store_local(con, row, bool(old["synced"]), old["id"])
 
 
@@ -267,7 +267,7 @@ def delete(solve_id: int) -> bool:
             try:
                 gone = bool(_call(cfg, "DELETE", f"solves?id=eq.{int(solve_id)}", prefer="return=representation"))
             except Exception as exc:
-                raise StoreError("Supabase can't be reached, so the solve wasn't deleted. Try again when you're online.") from exc
+                raise StoreError("无法连接 Supabase，记录没有删除。请联网后再试。") from exc
         return con.execute("delete from solves where id = ?", (solve_id,)).rowcount > 0 or gone
 
 
@@ -275,7 +275,7 @@ def delete(solve_id: int) -> bool:
 # step trends
 
 TREND_SOLVES = 10  # the last this many timed solves
-STEPS = [("cross", "Cross"), ("f2l", "F2L"), ("oll", "OLL"), ("pll", "PLL")]
+STEPS = [("cross", "十字"), ("f2l", "F2L"), ("oll", "OLL"), ("pll", "PLL")]
 
 
 def _steps_of(solve: dict) -> dict:
@@ -292,7 +292,7 @@ def _steps_of(solve: dict) -> dict:
         out[k]["moves"] += p.get("moves") or 0
         if k == "f2l":
             pairs.append({"time": p["time"], "pause": p.get("pause_time") or 0.0})
-        if k in two_look and "2-look" in p["title"]:
+        if k in two_look and "两步" in p["title"]:
             two_look[k] = True
     return {"steps": out, "pairs": pairs, "two_look": two_look}
 
@@ -335,7 +335,7 @@ def trends(solves: list[dict]) -> dict | None:
     for i in range(4):
         got = [p["pairs"][i] for p in per if len(p["pairs"]) > i]
         if got:
-            pair_rows.append({"title": f"Pair {i + 1}", "avg_time": round(median(g["time"] for g in got), 2),
+            pair_rows.append({"title": f"第 {i + 1} 组", "avg_time": round(median(g["time"] for g in got), 2),
                               "avg_pause": round(median(g["pause"] for g in got), 2)})
 
     notes = []
@@ -344,33 +344,32 @@ def trends(solves: list[dict]) -> dict | None:
     extra = over["avg_time"] - over["typical_share"] * avg_total
     if extra >= 0.4:
         notes.append({"key": "share", "step": over["key"],
-                      "title": f"{over['title']} is where most time goes",
-                      "detail": f"It typically takes {over['avg_time']:.1f} s, {over['share'] * 100:.0f}% of your solve; "
-                                f"about {over['typical_share'] * 100:.0f}% is typical for CFOP. Bringing it to that saves "
-                                f"about {extra:.1f} s a solve."})
+                      "title": f"{over['title']} 占用了最多时间",
+                      "detail": f"通常要花 {over['avg_time']:.1f} 秒，占整次复原的 {over['share'] * 100:.0f}%；"
+                                f"CFOP 玩家一般只占 {over['typical_share'] * 100:.0f}%。压到这个比例每次大约能省 "
+                                f"{extra:.1f} 秒。"})
     # two-look last layer
     for r in rows:
         if r["two_look"] and r["two_look"] >= max(2, n // 2):
             notes.append({"key": f"{r['key']}_2look", "step": r["key"],
-                          "title": f"Mostly 2-look {r['title']}",
-                          "detail": f"You did {r['title']} in two looks in {r['two_look']} of {n} solves. Learning the "
-                                    f"one-look cases you meet most removes a recognition pause and several moves each time."})
+                          "title": f"{r['title']} 经常分两步完成",
+                          "detail": f"最近 {n} 次复原里有 {r['two_look']} 次你是分两步完成 {r['title']} 的。"
+                                    "把最常遇到的情况练成一步法，每次都能省掉一次识别停顿和好几步。"})
     # where the pauses are
     worst = max(rows, key=lambda r: r["avg_pause"])
     total_pause = sum(r["avg_pause"] for r in rows)
     if total_pause > 0 and worst["avg_pause"] >= 1.0:
         notes.append({"key": "pause", "step": worst["key"],
-                      "title": f"Most pauses are in {worst['title']}",
-                      "detail": f"Typically {worst['avg_pause']:.1f} s of your {total_pause:.1f} s of pauses in a solve are there."
-                                + (" Slower turning while you look for the next pair helps more than turning faster."
+                      "title": f"停顿主要发生在 {worst['title']}",
+                      "detail": f"平均每次复原的 {total_pause:.1f} 秒停顿里，有 {worst['avg_pause']:.1f} 秒在这一步。"
+                                + ("找下一组时把转动放慢一点，比单纯加快手速更有用。"
                                    if worst["key"] == "f2l" else "")})
     if pair_rows:
         slow = max(pair_rows, key=lambda r: r["avg_time"])
         fast = min(pair_rows, key=lambda r: r["avg_time"])
         if slow["avg_time"] - fast["avg_time"] >= 0.8:
             notes.append({"key": "pair", "step": "f2l",
-                          "title": f"{slow['title']} is your slowest pair",
-                          "detail": f"Typically {slow['avg_time']:.1f} s against {fast['avg_time']:.1f} s for "
-                                    f"{fast['title'].lower()}, with {slow['avg_pause']:.1f} s of pauses: finding "
-                                    f"that pair takes longest."})
+                          "title": f"{slow['title']} 是你最慢的一组",
+                          "detail": f"通常要 {slow['avg_time']:.1f} 秒，而 {fast['title']} 只要 {fast['avg_time']:.1f} 秒，"
+                                    f"其中停顿 {slow['avg_pause']:.1f} 秒：找这一组花的时间最长。"})
     return {"solves": n, "avg_time": round(avg_total, 2), "steps": rows, "pairs": pair_rows, "notes": notes}

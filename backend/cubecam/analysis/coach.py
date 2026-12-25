@@ -66,7 +66,7 @@ def _cross_alt(state: Cube, color: str):
         return None
     alt = to_frame(sols[0], rot)
     ok = status(state.move(alt) if alt else state, color).cross
-    return {"moves": alt, "move_count": count_moves(alt), "verified": ok, "label": "Shortest cross"}
+    return {"moves": alt, "move_count": count_moves(alt), "verified": ok, "label": "最短十字"}
 
 
 def _pair_alt(state: Cube, color: str, pair, lib: Library):
@@ -84,13 +84,13 @@ def _pair_alt(state: Cube, color: str, pair, lib: Library):
         c3 = c2.move(r) if r else c2
         found = search_pair(c3, home)
         if found is not None:
-            cands.append((simplify(([r] if r else []) + found), None, None, "Found by search"))
+            cands.append((simplify(([r] if r else []) + found), None, None, "搜索得出"))
     keep = {s for s in ("FR", "FL", "BL", "BR") if s != target and slot_done(c2, s)}
     shortest = solve_pair(c2, target, keep=keep)
     if shortest is not None:
         hand = hand_friendly(c2, target, keep, len(shortest))
         if hand is not None:
-            cands.append((hand, None, None, "Hand-friendly (R and U turns)" if all(m[0] in "RUxyz" for m in hand) else "Hand-friendly"))
+            cands.append((hand, None, None, "顺手解法（R/U 转动）" if all(m[0] in "RUxyz" for m in hand) else "顺手解法"))
     if not cands:
         return None
     before = status(state, color).slots
@@ -110,7 +110,7 @@ def _pair_alt(state: Cube, color: str, pair, lib: Library):
     _, alt, cid, cname, label = best
     lib_case = next(((c, n) for _, c, n, _ in cands if c), (None, None))
     return {"moves": alt, "move_count": count_moves(alt), "verified": True,
-            "label": cid or label or "Found by search", "case_id": cid or lib_case[0], "case_name": cname or lib_case[1],
+            "label": cid or label or "搜索得出", "case_id": cid or lib_case[0], "case_name": cname or lib_case[1],
             "fewest": None if shortest is None else len(shortest)}
 
 
@@ -126,7 +126,7 @@ def _pairs_alt(state: Cube, color: str, pairs, lib: Library):
         moves = list(a["moves"]) + list(b["moves"])
         if best is None or count_moves(moves) < best["move_count"]:
             best = {"moves": moves, "move_count": count_moves(moves), "verified": True,
-                    "label": "One pair after the other", "case_id": None, "case_name": None, "fewest": None}
+                    "label": "一组接一组完成", "case_id": None, "case_name": None, "fewest": None}
     return best
 
 
@@ -174,10 +174,10 @@ def analyze(scramble: str, solution: str, total_time: float | None = None, lib: 
     try:
         scr = parse(scramble)
     except ValueError as exc:
-        raise AnalysisError(f"Scramble: {exc}")
+        raise AnalysisError(f"打乱公式：{exc}")
     timed_moves = parse_solution(solution)
     if not timed_moves:
-        raise AnalysisError("Type the moves of your solve.")
+        raise AnalysisError("请填写你的复原步骤。")
     moves = [m.move for m in timed_moves]
     times = [m.t for m in timed_moves]
     timed = times[0] is not None
@@ -244,15 +244,15 @@ def analyze(scramble: str, solution: str, total_time: float | None = None, lib: 
         if seg.key == "cross":
             d["alternative"] = _cross_alt(start_state, color)
             if seg.slots:
-                d["notes"].append(f"{seg.title}: you solved {len(seg.slots)} pair{'s' if len(seg.slots) > 1 else ''} together with the cross.")
+                d["notes"].append(f"{seg.title}：你在做十字的同时顺带做好了 {len(seg.slots)} 组 F2L。")
         elif seg.key == "f2l" and len(seg.slots) == 1:
             d["alternative"] = _pair_alt(start_state, color, seg.slots[0], lib)
             if d["alternative"]:
                 d["case_id"] = d["alternative"].get("case_id")
             else:
-                d["notes"].append("A piece of this pair started in another slot, so there is no single-case comparison.")
+                d["notes"].append("这一组的某个块一开始在别的槽位里，所以没有单案例对比。")
         elif seg.key == "f2l":
-            d["notes"].append("Multislot: two pairs finished on the same move.")
+            d["notes"].append("连解：两组 F2L 在同一步同时完成。")
             if len(seg.slots) == 2:
                 d["alternative"] = _pairs_alt(start_state, color, seg.slots, lib)
         elif seg.key in ("oll", "pll") and not seg.skip:
@@ -269,19 +269,19 @@ def analyze(scramble: str, solution: str, total_time: float | None = None, lib: 
     parts = []
     if ph.solved and n_moves:
         eff = 10 * min(1.0, reference.total_moves / n_moves)
-        parts.append({"key": "efficiency", "name": "Efficiency", "score": _r(eff, 1),
-                      "detail": f"{n_moves} moves; a computer-planned CFOP solve of this scramble with the same cross needs {reference.total_moves}."})
+        parts.append({"key": "efficiency", "name": "效率", "score": _r(eff, 1),
+                      "detail": f"共 {n_moves} 步；电脑用同样的十字规划这套打乱只需 {reference.total_moves} 步。"})
         sc = R["score"]
         if solve_time:
             speed = 10 * max(0.0, min(1.0, math.log(max(tps, 1)) / math.log(sc["tps_for_full_marks"])))
-            parts.append({"key": "speed", "name": "Turning speed", "score": _r(speed, 1),
-                          "detail": f"{tps:.1f} turns per second."})
+            parts.append({"key": "speed", "name": "手速", "score": _r(speed, 1),
+                          "detail": f"每秒 {tps:.1f} 步。"})
         if timed and solve_time:
             pause_total = sum(p["gap"] for p in pauses)
             share = pause_total / solve_time
             flow = 10 * max(0.0, min(1.0, 1 - 2 * share))
-            parts.append({"key": "flow", "name": "Flow", "score": _r(flow, 1),
-                          "detail": f"{share * 100:.0f}% of the solve was spent paused ({len(pauses)} stops, {pause_total:.1f} s)."})
+            parts.append({"key": "flow", "name": "连贯性", "score": _r(flow, 1),
+                          "detail": f"整次复原中有 {share * 100:.0f}% 的时间在停顿（{len(pauses)} 次停顿，共 {pause_total:.1f} 秒）。"})
         # without times on the moves there is no flow (and without a solve time no speed): the rest counts
         w = sc["weights_timed"]
         score = _r(sum(p["score"] * w[p["key"]] for p in parts) / sum(w[p["key"]] for p in parts), 1)
@@ -304,10 +304,11 @@ def analyze(scramble: str, solution: str, total_time: float | None = None, lib: 
     }
     errors = []
     if not ph.solved:
-        reached = ", ".join(f"{k.upper() if k in ('oll', 'pll') else k} after move {v}" for k, v in ph.reached.items())
+        names = {"cross": "十字", "f2l": "F2L", "oll": "OLL", "pll": "PLL"}
+        reached = "、".join(f"{names.get(k, k)}（第 {v} 步）" for k, v in ph.reached.items())
         errors.append(
-            "These moves don't solve the scrambled cube. Check the scramble and look for a mistyped move."
-            + (f" What was reached: {reached}." if reached else "")
+            "这些步骤无法复原打乱后的魔方。请检查打乱公式，并看看有没有敲错的转动。"
+            + (f" 目前已完成：{reached}。" if reached else "")
         )
     return {
         "scramble": fmt(scr),
@@ -346,9 +347,9 @@ def _tips(ph: Phases, phases: list[dict], pauses, scrambled: Cube, color, n_move
         alt = p["alternative"]
         if alt and not p["pairs"] and p["move_count"] - alt["move_count"] >= R["cross_extra_moves"]:
             diff = p["move_count"] - alt["move_count"]
-            add("cross", p["title"], "Plan a shorter cross",
-                f"Your cross took {p['move_count']} moves; it can be done in {alt['move_count']}: {fmt(alt['moves'])}. "
-                "Try to plan the whole cross during inspection.", diff, alt=fmt(alt["moves"]))
+            add("cross", p["title"], "规划更短的十字",
+                f"你的十字用了 {p['move_count']} 步，可以只用 {alt['move_count']} 步：{fmt(alt['moves'])}。"
+                "试着在观察阶段就把整个十字规划好。", diff, alt=fmt(alt["moves"]))
         # another colour much shorter?
         start = ph.states[p["start"]]
         own = cross_distance(start.move(down_rotation(start, color)) if down_rotation(start, color) else start)
@@ -359,9 +360,9 @@ def _tips(ph: Phases, phases: list[dict], pauses, scrambled: Cube, color, n_move
             if d < best_d:
                 best_col, best_d = col, d
         if own - best_d >= R["colour_neutral_gain_moves"]:
-            add("colour", p["title"], f"A {_name(best_col)} cross was shorter",
-                f"The best {_name(color)} cross needs {own} moves, a {_name(best_col)} cross only {best_d}. "
-                "Practising other cross colours (colour neutrality) gives you more short crosses.", own - best_d)
+            add("colour", p["title"], f"换{_name(best_col)}做十字会更短",
+                f"你这套颜色里，白色十字最快需要 {own} 步，而{_name(best_col)}十字只需要 {best_d} 步。"
+                "多练其他十字颜色（颜色中立）能让你遇到更多很短的十字。", own - best_d)
 
     # F2L pairs
     f2l = by_key.get("f2l", [])
@@ -369,17 +370,17 @@ def _tips(ph: Phases, phases: list[dict], pauses, scrambled: Cube, color, n_move
         alt = p["alternative"]
         if alt and alt["verified"] and p["move_count"] - alt["move_count"] >= R["pair_extra_moves"]:
             diff = p["move_count"] - alt["move_count"]
-            case = f" ({alt['case_id']})" if alt.get("case_id") else ""
+            case = f"（{alt['case_id']}）" if alt.get("case_id") else ""
             fewest = alt.get("fewest")
-            least = f" (the fewest possible is {fewest}, with harder turns)" if fewest and fewest < alt["move_count"] else ""
-            add("pair", p["title"], f"Shorter {p['title'].lower()}",
-                f"This {p['pairs'][0]} pair took {p['move_count']} moves; this case{case} can be solved in "
-                f"{alt['move_count']}: {fmt(alt['moves'])}{least}.", diff, alt=fmt(alt["moves"]))
+            least = f"（理论最少 {fewest} 步，但手法更难）" if fewest and fewest < alt["move_count"] else ""
+            add("pair", p["title"], f"缩短 {p['title']}",
+                f"这组 {p['pairs'][0]} 用了 {p['move_count']} 步；这个情况{case}可以 "
+                f"{alt['move_count']} 步完成：{fmt(alt['moves'])}{least}。", diff, alt=fmt(alt["moves"]))
 
     # look-ahead in F2L
     if solve_time:
         f2l_titles = {p["title"] for p in f2l} | {p["title"] for p in by_key.get("cross", [])}
-        f2l_titles.discard("Cross")  # the first look is inspection, not look-ahead
+        f2l_titles.discard("十字")  # the first look is inspection, not look-ahead
         f2l_pauses = [x for x in pauses if x["phase"] in f2l_titles]
         total = sum(x["gap"] for x in f2l_pauses)
         if total >= R["lookahead_min_pause_total_s"]:
@@ -392,19 +393,19 @@ def _tips(ph: Phases, phases: list[dict], pauses, scrambled: Cube, color, n_move
                 f2l_tps = f2l_moves / f2l_time
                 ll_tps = sum(p["move_count"] for p in ll) / sum(p["time"] for p in ll)
                 if f2l_tps < R["lookahead_tps_ratio"] * ll_tps:
-                    extra = (f" Your F2L ran at {f2l_tps:.1f} turns per second against {ll_tps:.1f} in the last layer, "
-                             "so F2L is held back by looking, not by your fingers.")
-            add("lookahead", "F2L", "Look ahead during F2L",
-                f"You stopped for {total:.1f} s in F2L (longest {longest['gap']:.1f} s, in {longest['phase']}). "
-                "Turn a little slower so you can find the next pair while you insert this one." + extra,
+                    extra = (f" 你的 F2L 平均每秒 {f2l_tps:.1f} 步，而最后一层每秒 {ll_tps:.1f} 步，"
+                             "说明拖慢 F2L 的是观察，而不是手速。")
+            add("lookahead", "F2L", "在 F2L 中提前观察（预判）",
+                f"你在 F2L 阶段一共停顿了 {total:.1f} 秒（最长 {longest['gap']:.1f} 秒，在 {longest['phase']}）。"
+                "插入当前这组时稍微放慢手速，同时用余光找下一组。" + extra,
                 saves_s=total * 0.7)
 
     # rotations in F2L
     rots = sum(p["rotations"] for p in f2l)
     if rots > R["f2l_rotations_many"]:
-        add("rotations", "F2L", "Rotate less in F2L",
-            f"You rotated the cube {rots} times during F2L. Inserting into the left and back slots without "
-            "turning the whole cube (mirrored algorithms, or using the D/B faces) keeps your eyes on the pieces.",
+        add("rotations", "F2L", "在 F2L 中减少整体转动",
+            f"F2L 阶段你整体转动了魔方 {rots} 次。把块插入左槽和后槽时不转魔方"
+            "（使用镜像公式，或直接用 D/B 面转动），能让你的视线一直盯在要找的块上。",
             saves_s=(rots - 1) * R["seconds_per_rotation"])
 
     # last layer
@@ -415,19 +416,19 @@ def _tips(ph: Phases, phases: list[dict], pauses, scrambled: Cube, color, n_move
                 continue
             diff = p["move_count"] - alt["move_count"]
             if p["two_look"]:
-                add(f"{key}_full", p["title"], f"Learn the one-look {key.upper()} for {alt['case_name']}",
-                    f"You solved this {key.upper()} in two steps ({p['move_count']} moves). The case is "
-                    f"{alt['label']}; its algorithm is {alt['move_count']} moves: {fmt(alt['moves'])}.",
+                add(f"{key}_full", p["title"], f"学习 {alt['case_name']} 的一步法 {key.upper()}",
+                    f"你分两步完成了这个 {key.upper()}（共 {p['move_count']} 步）。这个情况是 "
+                    f"{alt['label']}，对应公式只需 {alt['move_count']} 步：{fmt(alt['moves'])}。",
                     max(diff, 0), saves_s=max(diff, 0) * spm + 0.5, alt=fmt(alt["moves"]))
             elif diff >= R["ll_extra_moves"] and not p["used_library_alg"]:
-                add(f"{key}_alg", p["title"], f"Shorter algorithm for {alt['case_name']}",
-                    f"Your {key.upper()} took {p['move_count']} moves; {alt['label']} has a {alt['move_count']}-move "
-                    f"algorithm: {fmt(alt['moves'])}.", diff, alt=fmt(alt["moves"]))
+                add(f"{key}_alg", p["title"], f"{alt['case_name']} 可以用更短的公式",
+                    f"你的 {key.upper()} 用了 {p['move_count']} 步；{alt['label']} 有 {alt['move_count']} 步的"
+                    f"公式：{fmt(alt['moves'])}。", diff, alt=fmt(alt["moves"]))
             rec = p["recognition"]
             if rec is not None and rec >= R["recognition_slow_s"]:
-                add(f"{key}_recog", p["title"], f"Recognise {key.upper()} faster",
-                    f"You waited {rec:.1f} s before starting {alt['label']}. Drilling recognition of this case "
-                    f"(look at the top and two sides) could bring that near {R['recognition_good_s']} s.",
+                add(f"{key}_recog", p["title"], f"更快识别 {key.upper()}",
+                    f"你在开始做 {alt['label']} 之前等了 {rec:.1f} 秒。专门练习这个情况的识别"
+                    f"（看顶面和两个侧面），可以把这个时间压到 {R['recognition_good_s']} 秒左右。",
                     saves_s=rec - R["recognition_good_s"])
 
     # time share per phase
@@ -439,16 +440,16 @@ def _tips(ph: Phases, phases: list[dict], pauses, scrambled: Cube, color, n_move
             share = t / solve_time
             typ = R["typical_share"][g]
             if share - typ > R["share_margin"]:
-                label = {"cross": "The cross", "f2l": "F2L", "oll": "OLL", "pll": "PLL"}[g]
-                add(f"share_{g}", label, f"{label} takes a big part of your time",
-                    f"{label} took {t:.1f} s, {share * 100:.0f}% of your solve; for most CFOP solvers it is about "
-                    f"{typ * 100:.0f}%.", saves_s=(share - typ) * solve_time * 0.5)
+                label = {"cross": "十字", "f2l": "F2L", "oll": "OLL", "pll": "PLL"}[g]
+                add(f"share_{g}", label, f"{label} 占了太多时间",
+                    f"{label} 用了 {t:.1f} 秒，占整次复原的 {share * 100:.0f}%；对大多数 CFOP 玩家来说大约只占 "
+                    f"{typ * 100:.0f}%。", saves_s=(share - typ) * solve_time * 0.5)
 
     # moves that cancel
     solve_moves = [m for p in phases if p["key"] != "inspection" for m in p["moves"]]
     wasted = count_moves(solve_moves) - count_moves(simplify(solve_moves))
     if wasted >= R["cancel_min_moves"]:
-        add("cancel", "Whole solve", "Moves that cancel out",
-            f"{wasted} turns cancel or merge with the turn next to them (like U U' or R R). "
-            "Look for these spots when you practise the same scramble.", wasted)
+        add("cancel", "整次复原", "相互抵消的步骤",
+            f"有 {wasted} 步和相邻的转动抵消或合并了（比如 U U' 或 R R）。"
+            "练同一个打乱时可以留意这些地方。", wasted)
     return tips
