@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, api, type LastLayer, type LastLayerOption, type VideoCheck, type VideoResult } from "../api";
 import { CubePlayer } from "../components/CubePlayer";
+import { VideoRecorder } from "../components/VideoRecorder";
 import { fullMask } from "../cube";
 
 type Move = { id: number; move: string; t: number; confidence: number };
@@ -283,6 +284,7 @@ export function useVideo() {
 export function VideoDrop({ v }: { v: ReturnType<typeof useVideo> }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
+  const [recording, setRecording] = useState(false);
   const busy = v.working;
 
   if (v.result && v.url) {
@@ -354,10 +356,24 @@ export function VideoDrop({ v }: { v: ReturnType<typeof useVideo> }) {
             <p className="drop-title">上传你的复原视频</p>
             <p className="drop-hint">拖到这里，或者选择文件。手机拍的任意一段单次复原视频都可以。</p>
           </div>
-          <button type="button" className="btn-quiet" onClick={() => input.current?.click()}>
-            选择视频
-          </button>
+          <div className="drop-actions">
+            <button type="button" className="btn-quiet" onClick={() => input.current?.click()}>
+              选择视频
+            </button>
+            <button type="button" className="btn-quiet" onClick={() => setRecording(true)} disabled={busy}>
+              用摄像头录制
+            </button>
+          </div>
         </div>
+      )}
+      {recording && (
+        <VideoRecorder
+          onClose={() => setRecording(false)}
+          onUse={(file) => {
+            setRecording(false);
+            v.pick(file);
+          }}
+        />
       )}
       {!v.ready && (
         <details className="howto">

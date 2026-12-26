@@ -2873,6 +2873,92 @@ input[type="file"]:disabled::file-selector-button {
   flex: 1;
   min-width: 0;
 }
+.drop-actions {
+  display: flex;
+  flex: none;
+  gap: 10px;
+}
+
+/* camera recording dialog for the solve video */
+.rec-dialog {
+  width: min(860px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 8px 8px 0 var(--ink);
+}
+.rec-dialog::backdrop {
+  background: rgb(2 8 38 / 0.55);
+}
+.rec {
+  display: grid;
+  gap: 14px;
+  padding: 20px 24px 24px;
+}
+.rec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.rec-head h2 {
+  margin: 0;
+}
+.rec-view {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  max-height: 64vh;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--ink);
+}
+.rec-view video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: var(--ink);
+}
+.rec-view video.is-mirrored {
+  transform: scaleX(-1);
+}
+.rec-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #b3261e;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.rec-badge::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #fff;
+  animation: rec-pulse 1s ease-in-out infinite;
+}
+@keyframes rec-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+.rec-hint {
+  margin: 0;
+  color: var(--bark);
+  font-size: 14px;
+}
 .drop-icon {
   position: relative;
   flex: none;
@@ -3002,8 +3088,29 @@ input[type="file"]:disabled::file-selector-button {
   .drop-empty {
     flex-wrap: wrap;
   }
+  .drop-actions {
+    flex: 1 1 100%;
+    flex-direction: column;
+  }
   .drop-empty .btn-quiet {
     width: 100%;
+  }
+  .rec-dialog {
+    width: 100vw;
+    max-width: 100vw;
+    max-height: 100dvh;
+    height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .rec {
+    padding: 14px 16px 20px;
+  }
+  .rec-actions .btn,
+  .rec-actions .btn-quiet {
+    flex: 1;
   }
 }
 
