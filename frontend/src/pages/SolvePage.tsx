@@ -6,7 +6,16 @@ import { CubePlayer } from "../components/CubePlayer";
 import { CubeScanner } from "../components/CubeScanner";
 import { SolutionPanel } from "../components/SolutionPanel";
 import { COLOR_NAME, COLORS, EMPTY, SOLVED, countColors, fullMask, setSticker, type Color } from "../cube";
-import { ANALYZE_HANDOFF, VideoDrop, VideoEditor, useVideo } from "./VideoPage";
+import {
+  ANALYZE_HANDOFF,
+  VideoDrop,
+  VideoEditor,
+  forgetVideoHistoryId,
+  rememberVideoHistoryId,
+  savedVideoHistoryId,
+  timedFromStart,
+  useVideo,
+} from "./VideoPage";
 
 type Cross = Color | "best";
 type Source = "typed" | "scan" | "net";
@@ -78,6 +87,7 @@ export function SolvePage() {
   /** moves taken out of the history again: not saved by themselves after that */
   const unwanted = useRef<string | null>(null);
   const resultsRef = useRef<HTMLElement>(null);
+  const autoSaving = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     Object.assign(kept, { scramble, solution, total, cross, movesOpen: movesWanted });
@@ -102,6 +112,36 @@ export function SolvePage() {
       reveal();
     }
   }, [v.result]);
+
+  // As soon as a video job finishes with a solved result, save it to history, so a reload
+  // before "Analyze this solve" cannot lose it. Later edits/analysis replace the same record.
+  useEffect(() => {
+    const r = v.result;
+    const job = v.jobId;
+    if (!r || !job || !r.solved || !r.moves.length) return;
+    const known = savedFromVideo.get(job) ?? savedVideoHistoryId(job);
+    if (known != null) {
+      savedFromVideo.set(job, known);
+      return;
+    }
+    if (autoSaving.current.has(job)) return;
+    const start = r.start ?? 0;
+    const end = r.end ?? r.duration;
+    const { solution, total } = timedFromStart(r.moves, start, end);
+    const seconds = Number(total);
+    if (!solution || !(seconds > 0)) return;
+    autoSaving.current.add(job);
+    void api
+      .saveSolve(r.scramble, solution, seconds, "video")
+      .then((saved) => {
+        savedFromVideo.set(job, saved.id);
+        rememberVideoHistoryId(job, saved.id);
+      })
+      .catch((e) => {
+        autoSaving.current.delete(job);
+        setErrors(errorsOf(e));
+      });
+  }, [v.result, v.jobId]);
 
   /** Show a scramble on the cube. */
   const loadScramble = async (text: string) => {
@@ -296,7 +336,7 @@ export function SolvePage() {
       if (replace === null) reveal();
       if (report.summary.solved && already === null && sol !== exampleMoves && sol !== unwanted.current) {
         const job = fromVideo ? v.jobId : null;
-        void save(made, replace ?? (job ? (savedFromVideo.get(job) ?? null) : null), job);
+        void save(made, replace ?? (job ? (savedFromVideo.get(job) ?? savedVideoHistoryId(job) ?? null) : null), job);
       }
     } catch (e) {
       setErrors(errorsOf(e));
@@ -311,7 +351,10 @@ export function SolvePage() {
     setSaveError(null);
     try {
       const saved = await api.saveSolve(made.scr, made.sol, made.t, made.source, replace);
-      if (job) savedFromVideo.set(job, saved.id);
+      if (job) {
+        savedFromVideo.set(job, saved.id);
+        rememberVideoHistoryId(job, saved.id);
+      }
       setResults((r) => (r?.kind === "analysis" && r.made === made ? { ...r, savedId: saved.id, justSaved: saved.saved === "new" } : r));
     } catch (e) {
       setSaveError(errorsOf(e).join(" "));
@@ -329,7 +372,12 @@ export function SolvePage() {
     try {
       await api.deleteSolve(savedId);
       unwanted.current = made.sol;
-      for (const [job, id] of savedFromVideo) if (id === savedId) savedFromVideo.delete(job);
+      for (const [job, id] of savedFromVideo) {
+        if (id === savedId) {
+          savedFromVideo.delete(job);
+          forgetVideoHistoryId(job);
+        }
+      }
       setResults((r) => (r?.kind === "analysis" && r.made === made ? { ...r, savedId: null, justSaved: false } : r));
     } catch (e) {
       setSaveError(errorsOf(e).join(" "));
