@@ -17,6 +17,45 @@ let nextId = 1;
 
 const fmtT = (t: number) => `${t.toFixed(2)} s`;
 
+/**
+ * Chrome reports duration = Infinity for a Blob WebM made by MediaRecorder until it has scanned
+ * the whole file. Seeking far past the end makes it scan once; the real duration then arrives
+ * and the video becomes seekable with a correct progress bar.
+ */
+function fixDuration(video: HTMLVideoElement, onDuration: (d: number) => void): () => void {
+  let cancelled = false;
+  const report = () => {
+    if (cancelled) return false;
+    const d = video.duration;
+    if (Number.isFinite(d) && d > 0) {
+      onDuration(d);
+      return true;
+    }
+    return false;
+  };
+  if (report()) return () => { cancelled = true; };
+  const onChange = () => {
+    if (report()) {
+      video.removeEventListener("durationchange", onChange);
+      try {
+        video.currentTime = 0;
+      } catch {
+        /* the browser may still refuse the seek */
+      }
+    }
+  };
+  video.addEventListener("durationchange", onChange);
+  try {
+    video.currentTime = 1e101;
+  } catch {
+    /* ignore an unsupported huge seek */
+  }
+  return () => {
+    cancelled = true;
+    video.removeEventListener("durationchange", onChange);
+  };
+}
+
 /** The video, its analysis and your edits, kept while you visit other pages (this tab only). */
 const kept: {
   file: File | null;
@@ -411,17 +450,38 @@ function SolveMarker({
   disabled: boolean;
 }) {
   const video = useRef<HTMLVideoElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const scrubbing = useRef(false);
+  const stopFix = useRef<(() => void) | null>(null);
   const [now, setNow] = useState(0);
   const [duration, setDuration] = useState(0);
   const [failed, setFailed] = useState(false);
   const frame = 1 / 30;
+  useEffect(() => () => stopFix.current?.(), []);
   const seek = (t: number) => {
     const v = video.current;
     if (!v) return;
+    const next = Math.max(0, Math.min(duration > 0 ? duration : t, t));
     v.pause();
-    v.currentTime = Math.max(0, Math.min(duration || t, t));
+    try {
+      v.currentTime = next;
+    } catch {
+      /* the media may not be seekable yet */
+    }
+    setNow(next);
   };
-  const pct = (t: number) => `${duration ? (100 * t) / duration : 0}%`;
+  const pct = (t: number) =>
+    duration > 0 && Number.isFinite(duration) ? `${Math.max(0, Math.min(100, (100 * t) / duration))}%` : "0%";
+  const seekFromX = (clientX: number) => {
+    const el = bar.current;
+    if (!el || duration <= 0) return;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0) return;
+    seek(((clientX - r.left) / r.width) * duration);
+  };
+  const setTime = (t: number) => {
+    if (Number.isFinite(t) && t >= 0 && t < 1e6) setNow(duration > 0 ? Math.min(t, duration) : t);
+  };
   return (
     <div className="mark">
       <video
@@ -432,12 +492,23 @@ function SolveMarker({
         muted
         playsInline
         onLoadedMetadata={(e) => {
-          setDuration(e.currentTarget.duration || 0);
+          const v = e.currentTarget;
+          stopFix.current?.();
+          if (!Number.isFinite(v.duration) || v.duration <= 0) {
+            setDuration(0);
+            stopFix.current = fixDuration(v, setDuration);
+          } else {
+            setDuration(v.duration);
+          }
           // sound but no picture: the browser doesn't know this kind of video
-          if (!e.currentTarget.videoWidth) void onCantPlay();
+          if (!v.videoWidth) void onCantPlay();
         }}
-        onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)}
-        onSeeked={(e) => setNow(e.currentTarget.currentTime)}
+        onDurationChange={(e) => {
+          const d = e.currentTarget.duration;
+          if (Number.isFinite(d) && d > 0) setDuration(d);
+        }}
+        onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+        onSeeked={(e) => setTime(e.currentTarget.currentTime)}
         onError={() => (url.startsWith("blob:") ? void onCantPlay() : setFailed(true))}
       />
       {failed && <p className="errors">浏览器播放不了这个视频，请换一个浏览器，或者重新上传。</p>}
@@ -448,9 +519,57 @@ function SolveMarker({
         <button type="button" className="btn-quiet" onClick={() => seek(now + frame)} aria-label="下一帧">
           下一帧 ›
         </button>
-        <span className="vid-time">{fmtT(now)}</span>
+        <span className="vid-time">
+          {fmtT(now)}
+          {duration > 0 ? ` / ${fmtT(duration)}` : ""}
+        </span>
       </div>
-      <div className="mark-bar" aria-hidden="true">
+      <div
+        ref={bar}
+        className="mark-bar"
+        role="slider"
+        tabIndex={0}
+        aria-label="视频进度"
+        aria-valuemin={0}
+        aria-valuemax={duration > 0 ? Number(duration.toFixed(2)) : 0}
+        aria-valuenow={Number(now.toFixed(2))}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          scrubbing.current = true;
+          seekFromX(e.clientX);
+        }}
+        onPointerMove={(e) => {
+          if (scrubbing.current) seekFromX(e.clientX);
+        }}
+        onPointerUp={(e) => {
+          scrubbing.current = false;
+          try {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+          } catch {
+            /* ignore */
+          }
+        }}
+        onPointerCancel={() => {
+          scrubbing.current = false;
+        }}
+        onLostPointerCapture={() => {
+          scrubbing.current = false;
+        }}
+        onKeyDown={(e) => {
+          const step = frame * (e.shiftKey ? 10 : 1);
+          if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+            e.preventDefault();
+            seek(now + (e.key === "ArrowRight" ? step : -step));
+          } else if (e.key === "Home") {
+            e.preventDefault();
+            seek(0);
+          } else if (e.key === "End") {
+            e.preventDefault();
+            seek(duration);
+          }
+        }}
+      >
+        <span className="mark-fill" style={{ width: pct(now) }} />
         {marks.start !== null && (
           <span
             className="mark-span"
@@ -527,7 +646,11 @@ export function VideoEditor({
   const [retiming, setRetiming] = useState(false);
   const [retimeError, setRetimeError] = useState<string | null>(null);
   const video = useRef<HTMLVideoElement>(null);
+  const timeline = useRef<HTMLDivElement>(null);
+  const scrubbing = useRef(false);
+  const stopFix = useRef<(() => void) | null>(null);
   const [now, setNow] = useState(0);
+  const [mediaDuration, setMediaDuration] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(0.5);
   const [moves, setMoves] = useState<Move[]>(() => kept.edits?.moves ?? result.moves.map((m) => ({ ...m, id: nextId++ })));
@@ -541,8 +664,9 @@ export function VideoEditor({
   }, [moves, start, end]);
   const [check, setCheck] = useState<VideoCheck | null>(null);
   const [text, setText] = useState<string | null>(null);
-  const duration = result.duration;
+  const duration = mediaDuration && mediaDuration > 0 ? mediaDuration : result.duration;
   const frame = 1 / (result.fps || 30);
+  useEffect(() => () => stopFix.current?.(), []);
 
   // follow the video smoothly while it plays
   useEffect(() => {
@@ -579,9 +703,23 @@ export function VideoEditor({
   const seek = useCallback((t: number) => {
     const v = video.current;
     if (!v) return;
-    v.currentTime = Math.max(0, Math.min(duration, t));
-    setNow(v.currentTime);
+    const next = Math.max(0, Math.min(duration, t));
+    try {
+      v.currentTime = next;
+    } catch {
+      /* the media may not be seekable yet */
+    }
+    setNow(next);
   }, [duration]);
+  const seekFromPointer = useCallback((clientX: number) => {
+    const el = timeline.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0) return;
+    const ratio = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
+    video.current?.pause();
+    seek(ratio * duration);
+  }, [duration, seek]);
   const toggle = () => {
     const v = video.current;
     if (!v) return;
@@ -703,7 +841,7 @@ export function VideoEditor({
   const lowConf = sorted.filter((m) => m.confidence < unsure).length;
   const verified = check?.solved;
   const firstBad = check?.first_mismatch ?? null;
-  const pct = (t: number) => `${(100 * t) / duration}%`;
+  const pct = (t: number) => `${Math.max(0, Math.min(100, (100 * t) / duration))}%`;
   const maxMotion = Math.max(1, ...result.motion);
 
   return (
@@ -722,7 +860,23 @@ export function VideoEditor({
 
       <div className="vid-stage">
         <div className="vid-left">
-          <video ref={video} src={url} className={`vid-video${result.mirror ? " is-mirrored" : ""}`} playsInline muted onClick={toggle} />
+          <video
+            ref={video}
+            src={url}
+            className={`vid-video${result.mirror ? " is-mirrored" : ""}`}
+            playsInline
+            muted
+            onClick={toggle}
+            onLoadedMetadata={(e) => {
+              const v = e.currentTarget;
+              stopFix.current?.();
+              if (!Number.isFinite(v.duration) || v.duration <= 0) {
+                stopFix.current = fixDuration(v, setMediaDuration);
+              } else {
+                setMediaDuration(v.duration);
+              }
+            }}
+          />
           <div className="vid-controls">
             <button type="button" className="btn" onClick={toggle} aria-label={playing ? "暂停" : "播放"}>
               {playing ? "暂停" : "播放"}
@@ -740,20 +894,58 @@ export function VideoEditor({
                 </button>
               ))}
             </div>
-            <span className="vid-time">{fmtT(now)}</span>
+            <span className="vid-time">
+              {fmtT(now)}
+              {duration > 0 ? ` / ${fmtT(duration)}` : ""}
+            </span>
           </div>
 
           <div
+            ref={timeline}
             className="vid-timeline"
             role="slider"
             tabIndex={0}
             aria-label="视频位置"
             aria-valuemin={0}
-            aria-valuemax={duration}
+            aria-valuemax={Number(Number(duration).toFixed(2))}
             aria-valuenow={Number(now.toFixed(2))}
             onPointerDown={(e) => {
-              const r = e.currentTarget.getBoundingClientRect();
-              seek(((e.clientX - r.left) / r.width) * duration);
+              e.currentTarget.setPointerCapture(e.pointerId);
+              scrubbing.current = true;
+              seekFromPointer(e.clientX);
+            }}
+            onPointerMove={(e) => {
+              if (scrubbing.current) seekFromPointer(e.clientX);
+            }}
+            onPointerUp={(e) => {
+              scrubbing.current = false;
+              try {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              } catch {
+                /* ignore */
+              }
+            }}
+            onPointerCancel={() => {
+              scrubbing.current = false;
+            }}
+            onLostPointerCapture={() => {
+              scrubbing.current = false;
+            }}
+            onKeyDown={(e) => {
+              const step = frame * (e.shiftKey ? 10 : 1);
+              if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                e.preventDefault();
+                video.current?.pause();
+                seek(now + (e.key === "ArrowRight" ? step : -step));
+              } else if (e.key === "Home") {
+                e.preventDefault();
+                video.current?.pause();
+                seek(0);
+              } else if (e.key === "End") {
+                e.preventDefault();
+                video.current?.pause();
+                seek(duration);
+              }
             }}
           >
             <svg viewBox={`0 0 ${result.motion.length} 30`} preserveAspectRatio="none" aria-hidden="true">

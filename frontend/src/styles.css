@@ -2611,11 +2611,27 @@ input[type="file"]:disabled::file-selector-button {
 }
 .mark-bar {
   position: relative;
-  height: 16px;
-  border-radius: 8px;
+  height: 18px;
+  border-radius: 9px;
   background: var(--card);
   border: 2px solid var(--ink);
   overflow: hidden;
+  cursor: pointer;
+  touch-action: none;
+}
+.mark-bar:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+.mark-bar > * {
+  pointer-events: none;
+}
+.mark-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: rgb(140 120 81 / 0.22);
 }
 .mark-span {
   position: absolute;
