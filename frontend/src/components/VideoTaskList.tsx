@@ -33,6 +33,7 @@ function statusLabel(job: VideoJobSummary): string {
 /** All video analysis jobs on the server (every profile), with queue state and cancel/open actions. */
 export function VideoTaskList({ currentJobId, activePersonId, onOpen }: Props) {
   const [jobs, setJobs] = useState<VideoJobSummary[]>([]);
+  const [expanded, setExpanded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
@@ -87,22 +88,32 @@ export function VideoTaskList({ currentJobId, activePersonId, onOpen }: Props) {
   };
 
   const activeCount = jobs.filter((j) => ACTIVE.has(j.status)).length;
+  const summary = error ? "列表读取失败" : activeCount > 0 ? `${activeCount} 个进行中` : "暂无进行中";
 
   return (
-    <section className="task-list" aria-label="解析任务列表">
-      <div className="task-head">
-        <h2>解析任务</h2>
-        <span className="task-count">{activeCount > 0 ? `${activeCount} 个进行中` : "暂无进行中的任务"}</span>
-      </div>
-      {error && (
-        <p className="field-error" role="alert">
-          {error}
-        </p>
-      )}
-      {jobs.length === 0 ? (
-        <p className="note">还没有解析任务。上传或录制视频并点击「分析视频」后会出现在这里。</p>
-      ) : (
-        <ul className="task-items">
+    <section className={`task-list${expanded ? " is-open" : ""}`} aria-label="解析任务列表">
+      <button
+        type="button"
+        className="task-toggle"
+        aria-expanded={expanded}
+        aria-controls="video-task-panel"
+        onClick={() => setExpanded((v) => !v)}
+      >
+        <span className={`task-caret${expanded ? " is-open" : ""}`} aria-hidden="true" />
+        <span>解析任务</span>
+        <span className="task-count">{summary}</span>
+      </button>
+      {expanded && (
+        <div id="video-task-panel" className="task-panel">
+          {error && (
+            <p className="field-error" role="alert">
+              {error}
+            </p>
+          )}
+          {jobs.length === 0 ? (
+            <p className="note">还没有解析任务。上传或录制视频并点击「分析视频」后会出现在这里。</p>
+          ) : (
+            <ul className="task-items">
           {jobs.map((job) => {
             const running = ACTIVE.has(job.status);
             return (
@@ -154,7 +165,9 @@ export function VideoTaskList({ currentJobId, activePersonId, onOpen }: Props) {
               </li>
             );
           })}
-        </ul>
+            </ul>
+          )}
+        </div>
       )}
     </section>
   );

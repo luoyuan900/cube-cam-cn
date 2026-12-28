@@ -2934,26 +2934,50 @@ input[type="file"]:disabled::file-selector-button {
   min-width: 150px;
 }
 .task-list {
-  margin-top: 14px;
-  padding: 12px 14px;
-  border: 2px solid var(--ink);
-  border-radius: var(--r);
-  background: var(--card);
+  margin-top: 8px;
 }
-.task-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 8px;
+.task-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--bark);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
 }
-.task-head h2 {
-  margin: 0;
-  font-size: 18px;
+.task-toggle:hover {
+  color: var(--ink);
+}
+.task-toggle:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.task-caret {
+  width: 0;
+  height: 0;
+  border-left: 6px solid currentColor;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  transition: transform 120ms ease;
+}
+.task-caret.is-open {
+  transform: rotate(90deg);
 }
 .task-count {
-  color: var(--bark);
-  font-size: 13px;
+  font-weight: 500;
+  opacity: 0.85;
+}
+.task-panel {
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid rgb(2 8 38 / 0.15);
+  border-radius: var(--r);
+  background: var(--card);
 }
 .task-items {
   list-style: none;
