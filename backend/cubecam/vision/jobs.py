@@ -16,6 +16,7 @@ import os
 import threading
 import time
 import uuid
+from collections import deque
 from dataclasses import dataclass, field
 
 from ..cube.model import SOLVED_COLORS, Cube
@@ -37,7 +38,7 @@ class Job:
     id: str
     scramble: str
     solution: str | None = None  # typed moves to time from the video (else: guess the moves)
-    status: str = "queued"  # queued | preparing (its upload) | reading | tracking | done | error
+    status: str = "queued"  # queued | preparing (its upload) | reading | tracking | done | error | canceled
     progress: float = 0.0
     error: str | None = None
     result: dict | None = None
@@ -46,9 +47,20 @@ class Job:
     start: float | None = None  # the solve as the person marked it (seconds)
     end: float | None = None
     upload_id: str | None = None  # a prepared upload: its copy is read, and kept for the editor
+    name: str = ""  # original file name, for the task list
+    person_id: int | None = None
+    person_name: str | None = None
+    path: str | None = None
+    cancel_event: threading.Event = field(default_factory=threading.Event)
+
+
+class JobCancelled(Exception):
+    """Raised inside a running job when its cancel button was pressed."""
 
 
 JOBS: dict[str, Job] = {}
+_QUEUE: deque[str] = deque()
+_WORKER_RUNNING = False
 _LOCK = threading.Lock()
 
 
@@ -272,16 +284,61 @@ def new_upload_path(ext: str) -> str:
     return os.path.abspath(os.path.join(UPLOADS, f"{uuid.uuid4().hex}{ext}"))
 
 
+def _check_cancel(job: Job) -> None:
+    if job.cancel_event.is_set():
+        raise JobCancelled()
+
+
+def _worker_loop() -> None:
+    """Run queued jobs one at a time, oldest first.  A cancel leaves the queue at once."""
+    global _WORKER_RUNNING
+    while True:
+        with _LOCK:
+            job = None
+            while _QUEUE:
+                jid = _QUEUE.popleft()
+                candidate = JOBS.get(jid)
+                if candidate is not None and candidate.status == "queued" and not candidate.cancel_event.is_set():
+                    job = candidate
+                    break
+            if job is None:
+                _WORKER_RUNNING = False
+                return
+        try:
+            _run(job, job.path)
+        except Exception:  # pragma: no cover - _run already catches its own errors
+            log.exception("video worker failed on job %s", job.id)
+            if not job.cancel_event.is_set() and job.status not in ("done", "error"):
+                job.status, job.error = "error", "分析任务异常结束。"
+
+
 def start(path: str | None, scramble: str, solution: str | None = None, t_start: float | None = None,
-          t_end: float | None = None, upload_id: str | None = None) -> Job:
-    """Analyze the video at ``path``, or the prepared upload ``upload_id`` as soon as its copy is made."""
-    job = Job(uuid.uuid4().hex[:12], scramble, solution or None, start=t_start, end=t_end, upload_id=upload_id)
+          t_end: float | None = None, upload_id: str | None = None,
+          person_id: int | None = None, person_name: str | None = None, name: str = "") -> Job:
+    """Queue the video at ``path``, or the prepared upload ``upload_id`` as soon as its copy is made."""
+    global _WORKER_RUNNING
+    job = Job(
+        uuid.uuid4().hex[:12],
+        scramble,
+        solution or None,
+        start=t_start,
+        end=t_end,
+        upload_id=upload_id,
+        name=name or scramble,
+        person_id=person_id,
+        person_name=person_name,
+        path=path,
+    )
     with _LOCK:
         JOBS[job.id] = job
-        for old in sorted(JOBS.values(), key=lambda j: j.created)[:-KEEP_JOBS]:
+        finished = [j for j in JOBS.values() if j.status in ("done", "error", "canceled")]
+        for old in sorted(finished, key=lambda j: j.created)[:-KEEP_JOBS] if len(finished) > KEEP_JOBS else []:
             JOBS.pop(old.id, None)
             _drop_upload(old.upload_id)
-    threading.Thread(target=_run, args=(job, path), daemon=True).start()
+        _QUEUE.append(job.id)
+        if not _WORKER_RUNNING:
+            _WORKER_RUNNING = True
+            threading.Thread(target=_worker_loop, name="video-worker", daemon=True).start()
     return job
 
 
@@ -292,30 +349,91 @@ def _prepared(job: Job) -> str:
         raise VideoError("这个视频已不在服务器上，请重新上传。")
     if not up.finished.is_set():
         job.status = "preparing"
-        up.finished.wait()
+        while not up.finished.wait(0.2):
+            _check_cancel(job)
+    _check_cancel(job)
     if up.status != "ready" or not up.preview:
         raise VideoError(up.error or "视频准备失败。")
     return up.preview
 
 
+def _timed_solution(result: dict) -> tuple[str, float] | None:
+    """The result's moves as typed text with times and the solve time, for history."""
+    moves = sorted(result.get("moves") or [], key=lambda m: m["t"])
+    if not moves:
+        return None
+    start = result.get("start")
+    end = result.get("end")
+    start = 0.0 if start is None else float(start)
+    end = float(result.get("duration") or 0.0) if end is None else float(end)
+    turns = [m["t"] for m in moves if m["move"][0] not in "xyz"]
+    s0 = min([start, *turns]) if turns else start
+    parts = []
+    for m in moves:
+        if m["move"][0] in "xyz" and m["t"] < s0:
+            parts.append(m["move"])
+        else:
+            parts.append(f"{m['move']}@{max(0.0, m['t'] - s0):.2f}")
+    return " ".join(parts), max(0.01, end - s0)
+
+
+def _save_video_history(job: Job, result: dict) -> None:
+    """Save a solved video result to history as soon as the job finishes (idempotent)."""
+    if not result or not result.get("solved"):
+        return
+    timed = _timed_solution(result)
+    if timed is None:
+        return
+    solution, total = timed
+    try:
+        from .. import history
+        from ..analysis.coach import analyze
+
+        report = analyze(job.scramble, solution, total)
+        if not report["summary"]["solved"]:
+            return
+        saved = history.save(job.scramble, solution, total, "video", report, person_id=job.person_id)
+        result["history_id"] = saved["id"]
+    except Exception:  # history trouble must not turn a good solve into a failed job
+        log.exception("could not save the video result of job %s to history", job.id)
+
+
 def _run(job: Job, path: str | None) -> None:
     try:
+        _check_cancel(job)
         if job.upload_id:
             path = _prepared(job)
+        _check_cancel(job)
         if job.solution:
             _read(job, path, 0.0, 0.9)
+            _check_cancel(job)
             job.status, job.progress = "tracking", 0.95
-            job.result = timed_result(job)
+            result = timed_result(job)
         else:
-            job.result = guessed_result(job, path)
+            result = guessed_result(job, path)
+        _check_cancel(job)
+        _save_video_history(job, result)
+        _check_cancel(job)
+        job.result = result
         job.progress = 1.0
         job.status = "done"
+    except JobCancelled:
+        job.status, job.error, job.result = "canceled", None, None
+        _drop_upload(job.upload_id)
     except (VideoError, AlignError) as exc:  # already worded for the person
-        job.status, job.error = "error", str(exc)
+        if job.cancel_event.is_set():
+            job.status, job.error = "canceled", None
+            _drop_upload(job.upload_id)
+        else:
+            job.status, job.error = "error", str(exc)
     except Exception as exc:  # pragma: no cover - unexpected decoder trouble
-        log.exception("video job failed")
-        what = "视频读取失败" if job.status == "reading" else "推算步骤失败"
-        job.status, job.error = "error", f"{what} ({type(exc).__name__})."
+        if job.cancel_event.is_set():
+            job.status, job.error = "canceled", None
+            _drop_upload(job.upload_id)
+        else:
+            log.exception("video job failed")
+            what = "视频读取失败" if job.status == "reading" else "推算步骤失败"
+            job.status, job.error = "error", f"{what} ({type(exc).__name__})."
     finally:
         if not job.upload_id:  # a prepared upload's copy stays for the editor
             try:
@@ -324,10 +442,71 @@ def _run(job: Job, path: str | None) -> None:
                 pass
 
 
+def cancel(job_id: str) -> Job | None:
+    """Cancel a queued/running job.  Queued jobs leave the queue at once; running jobs stop at the
+    next progress check and drop their prepared upload copy."""
+    with _LOCK:
+        job = JOBS.get(job_id)
+        if job is None:
+            return None
+        state = job.status
+        if state in ("done", "error", "canceled"):
+            return job
+        job.cancel_event.set()
+        job.status, job.error = "canceled", None
+        if state == "queued":
+            try:
+                _QUEUE.remove(job_id)
+            except ValueError:
+                pass
+            _drop_upload(job.upload_id)
+        return job
+
+
+def public_job(job: Job, queue_position: int | None = None) -> dict:
+    """What the task list needs, without the large per-frame readings."""
+    res = job.result if isinstance(job.result, dict) else None
+    return {
+        "id": job.id,
+        "status": job.status,
+        "progress": round(job.progress, 3),
+        "error": job.error,
+        "created": job.created,
+        "name": job.name,
+        "scramble": job.scramble,
+        "solution": job.solution or "",
+        "person_id": job.person_id,
+        "person_name": job.person_name,
+        "upload_id": job.upload_id,
+        "solved": bool(res.get("solved")) if res else None,
+        "mode": res.get("mode") if res else None,
+        "sure": res.get("sure") if res else None,
+        "history_id": res.get("history_id") if res else None,
+        "queue_position": queue_position,
+        "canceling": job.cancel_event.is_set() and job.status not in ("done", "error", "canceled"),
+    }
+
+
+def list_jobs() -> list[dict]:
+    active = ("queued", "preparing", "reading", "tracking")
+    with _LOCK:
+        positions = {}
+        pos = 0
+        for jid in _QUEUE:
+            j = JOBS.get(jid)
+            if j is not None and j.status == "queued":
+                pos += 1
+                positions[jid] = pos
+        items = [public_job(j, positions.get(j.id)) for j in JOBS.values()]
+    items.sort(key=lambda x: (0, x["created"]) if x["status"] in active else (1, -x["created"]))
+    return items
+
+
 def _at(job: Job, lo: float, hi: float):
     """Progress of one part of the job, as a share of the whole (it never goes back)."""
 
     def set_(p: float) -> None:
+        _check_cancel(job)
         job.progress = max(job.progress, round(lo + (hi - lo) * min(1.0, p), 3))
 
     return set_
@@ -337,6 +516,7 @@ def _read(job: Job, path: str, lo: float, hi: float, every: bool = False) -> Non
     """The app's own reader."""
     from ..tracking import detect
 
+    _check_cancel(job)
     job.status = "reading"
     # the sticker model reads hand-held videos; without it, the front-face reader
     job.scan = scan_video(path, _at(job, lo, hi), method="model" if os.path.exists(detect.MODEL_PATH) else "classic",
@@ -387,8 +567,11 @@ def guessed_result(job: Job, path: str) -> dict:
         job.status = "reading"
         try:
             cc, cube_motion, looks = cubecheck.scan(path, _at(job, 0.0, 0.3), job.start, job.end)
+            _check_cancel(job)
             job.status = "tracking"
             first = wholesolve.solve(start, cc.observations, looks, cube_motion, cc.fps, solve, _at(job, 0.3, 0.4), quick=True)
+        except JobCancelled:
+            raise
         except VideoError:
             raise
         except Exception:  # the graphics card is busy, say: Cube Cam's own reader still works
@@ -411,11 +594,15 @@ def guessed_result(job: Job, path: str) -> dict:
                     both = d
                 if both is not None and both.sure >= SURE:
                     break
+        except JobCancelled:
+            raise
         except Exception:
             log.exception("the search through both readings failed")
     if both is None and looks:  # only CubeCheck to go by: now with more care where hands hide the cube
         try:
             first = wholesolve.solve(start, cc.observations, looks, cube_motion, cc.fps, solve, _at(job, 0.95, 0.96))
+        except JobCancelled:
+            raise
         except Exception:
             log.exception("the search through CubeCheck's readings failed")
     found = both or first

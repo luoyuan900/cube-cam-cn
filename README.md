@@ -9,11 +9,11 @@
 
 还能**分析你自己的复原**：粘贴打乱公式和你的步骤（可带时间），得到十字 / X-Cross、每组 F2L、OLL 与 PLL（自动识别两步法）、各阶段分段、每秒步数、停顿、每一步经过验证的更优做法、最值得练的三件事，以及带明细的 0–10 分评分。
 
-还能**分析复原视频**：上传视频和打乱公式，Cube Cam 先从视频猜出步骤，你对照视频核对修正，再进入完整分析。
+还能**分析复原视频**：上传视频、现场录制或从相册选择，Cube Cam 先把任务排队解析，再让你对照视频核对修正，然后进入完整分析。支持**多人物档案**分开记录，以及查看/取消所有排队中的解析任务。
 
 ## 分析复原视频
 
-在「求解」页选择一段单次复原的视频，也可以直接点「用摄像头录制」现场录一段（录完回放确认后自动进入同一上传流程；实时录制需要 HTTPS 或 localhost）。解析进行中刷新页面会自动恢复当前的上传、标记和任务进度；解析完成并得到可复原的结果后会自动保存一条历史记录，后续核对修改再分析会更新同一条记录，不会因为刷新而丢失。视频会立刻用你自己的文件播放，同时 Cube Cam 在后台接收并生成读取用的 1080p 副本（自动校正 iPhone HDR 色彩）；不必等副本完成就可以点「分析视频」。如果浏览器无法播放手机的 HEVC 编码，会自动改用小副本。标记「复原开始于此」（第一次转动）和「复原结束于此」（魔方复原）：只读取这一段以及开始前 1.5 秒（用于读取魔方颜色），这样观察阶段不会被误判成转动。然后输入打乱公式，最好也填上你实际做的步骤（`//` 注释可以保留）。
+在「求解」页选择一段单次复原的视频，也可以直接点「用摄像头录制」现场录一段（录完回放确认后自动进入同一上传流程；实时录制需要 HTTPS 或 localhost）。解析进行中刷新页面会自动恢复当前的上传、标记和任务进度；解析完成并得到可复原的结果后，服务端会立即把记录保存到本次任务所属人物名下的历史记录中，后续核对修改再分析会更新同一条记录，不会因为刷新而丢失。视频任务由后端单 worker 按提交顺序逐个解析：一局提交后可以马上切人物或开下一局，不影响已排队的任务；「解析任务」列表会显示所有人物的排队/进行中/已完成/失败任务，可手动取消，也可点击已完成任务重新加载到编辑器查看。视频会立刻用你自己的文件播放，同时 Cube Cam 在后台接收并生成读取用的 1080p 副本（自动校正 iPhone HDR 色彩）；不必等副本完成就可以点「分析视频」。如果浏览器无法播放手机的 HEVC 编码，会自动改用小副本。标记「复原开始于此」（第一次转动）和「复原结束于此」（魔方复原）：只读取这一段以及开始前 1.5 秒（用于读取魔方颜色），这样观察阶段不会被误判成转动。然后输入打乱公式，最好也填上你实际做的步骤（`//` 注释可以保留）。
 
 1. **填写你的步骤（推荐）**：Cube Cam 用贴纸模型逐帧读魔方，再把你的步骤与看到的状态对齐，从而给每一步标上视频时间，得到真实的分段、手速、停顿和预判质量。它会显示视频与步骤的吻合度，以及从第几步开始对不上（通常是那一步前后打错了）。在两段真实手持录像上实测：92–95% 的读数吻合，步骤时间定位正确。
 
@@ -88,11 +88,11 @@ y R@1.95 U@2.20 R'@2.45 ...
 
 ```powershell
 py -3.12 -m venv backend\.venv
-backend\.venv\Scripts\python.exe -m pip install fastapi "uvicorn[standard]" numpy pydantic pytest httpx python-multipart RubikTwoPhase opencv-python-headless scipy imageio-ffmpeg onnxruntime-directml torch
+backend\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 cd frontend; npm install
 ```
 
-> **注意：原版 README 的安装命令漏了 `torch`。** `cubecam/vision/wholesolve.py`、`cubecam/tracking/detect.py`、`cubecam/tracking/model.py` 都会直接 `import torch`；缺了它，基础接口看似正常，但视频整段解码和贴纸模型会失败，13 个测试会报错。
+完整依赖清单见 `backend/requirements.txt`（含此前遗漏的 `torch`、可选 CubeCheck 用的 `onnxruntime-directml` 等）。`cubecam/vision/wholesolve.py`、`cubecam/tracking/detect.py`、`cubecam/tracking/model.py` 都会直接 `import torch`；缺了它，基础接口看似正常，但视频整段解码和贴纸模型会失败。
 
 在 Windows 上从 PyPI 直接装的 `torch` 通常是 CPU 版；需要显卡加速时，请单独安装与 CUDA 匹配的 wheel：
 
@@ -189,9 +189,15 @@ backend\.venv\Scripts\python.exe -m cubecam.algs.check
 
 界面与解析、评分、建议文案均已内置中文，无需额外语言包。
 
+## 人物档案与多人记录
+
+求解页与历史页顶部有「当前人物」选择器，可点「新建人物」创建名字即可的新档案（首次使用会自动生成「默认人物」）。之后的分析、视频解析任务与历史记录都绑定到当时选中的当前人物；历史页只显示当前人物的记录，页面统计与趋势也只按当前人物计算。切换人物会清空当前求解页上正在编辑的视频/分析结果，但不会取消或影响服务端已排队/进行中的任务——它们仍会出现在解析任务列表里，完成后自动保存到各自所属人物名下。
+
+人物档案与归属保存在本地 SQLite（`backend/data/history.db` 的 `persons` 表和 `solves.person_id` 列）；开启 Supabase 同步时远端表不包含人物字段，多设备同步后记录的归属以本地映射尽量保留。
+
 ## 复原历史
 
-每一次最终复原成功的分析都会自动单独保存（同一复原只存一条；修改步骤或补充用时会更新原记录）。当 `backend/.env` 中设置了 `CUBECAM_SUPABASE_SECRET`（项目的 secret key）时，记录会同步到 Cube Cam Supabase 项目的 `public.solves` 表；该表对 publishable key 关闭，只有后端可读写。本地 `backend/data/history.db` 始终保留副本，因此离线时「历史」页仍可用；离线保存的记录会在下次打开历史时补传。没有 secret key 时，记录只保存在本地文件中。
+每一次最终复原成功的分析（包括视频任务解析完成时）都会自动单独保存（同一复原只存一条；修改步骤或补充用时会更新原记录），并归到对应人物名下。当 `backend/.env` 中设置了 `CUBECAM_SUPABASE_SECRET`（项目的 secret key）时，记录会同步到 Cube Cam Supabase 项目的 `public.solves` 表；该表对 publishable key 关闭，只有后端可读写。本地 `backend/data/history.db` 始终保留副本，因此离线时「历史」页仍可用；离线保存的记录会在下次打开历史时补传。没有 secret key 时，记录只保存在本地文件中。
 
 ## 使用自己的公式库
 
@@ -227,10 +233,10 @@ backend\.venv\Scripts\python.exe -m cubecam.algs.check
 ## 测试
 
 ```powershell
-cd backend; .\.venv\Scripts\python.exe -m pytest tests -q
+cd backend; .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-**必须显式指定 `tests`**：直接运行 `pytest -q` 会把 `research/` 下的实验脚本误当成测试收集（如 `research/dot_test.py` 会读取 `sys.argv[1]` 导致收集失败）。全量约 2–3 分钟，其中视频解码与贴纸模型测试依赖 `torch`。
+`backend/pytest.ini` 已将 `testpaths` 限定为 `tests/`，因此直接运行 `pytest` 不会再误收集 `research/` 下的实验脚本；也仍可显式写 `pytest tests -q`。全量约 3 分钟，其中视频解码与贴纸模型测试依赖 `torch`；测试使用独立的临时历史库，不会污染 `backend/data/history.db`。
 
 ## 目录结构
 

@@ -41,10 +41,20 @@ create table if not exists solves (
     pauses integer,
     score real,
     splits text not null,
-    synced integer not null default 0
+    synced integer not null default 0,
+    person_id integer
 )
 """
 
+_PERSON_SCHEMA = """
+create table if not exists persons (
+    id integer primary key autoincrement,
+    name text not null unique,
+    created_at text not null
+)
+"""
+
+DEFAULT_PERSON_NAME = "默认人物"
 SOURCES = ("typed", "video")
 COLS = ("created_at", "source", "scramble", "solution", "total_time", "time", "moves", "tps", "rotations",
         "pause_time", "pauses", "score", "splits")
@@ -59,11 +69,64 @@ def _db() -> sqlite3.Connection:
     con = sqlite3.connect(DB)
     con.row_factory = sqlite3.Row
     con.execute(_SCHEMA)
-    if "synced" not in [r[1] for r in con.execute("pragma table_info(solves)")]:
+    con.execute(_PERSON_SCHEMA)
+    cols = [r[1] for r in con.execute("pragma table_info(solves)")]
+    if "synced" not in cols:
         # files from before Supabase: their solves count as not sent yet (sending skips any
         # already there, so nothing is doubled)
         con.execute("alter table solves add column synced integer not null default 0")
+    if "person_id" not in cols:
+        con.execute("alter table solves add column person_id integer")
+    _ensure_default_person(con)
     return con
+
+
+def _ensure_default_person(con: sqlite3.Connection) -> sqlite3.Row:
+    """The first profile is the default one; legacy solves without an owner go to it."""
+    row = con.execute("select id, name, created_at from persons order by id limit 1").fetchone()
+    if row is None:
+        cur = con.execute(
+            "insert into persons (name, created_at) values (?, ?)",
+            (DEFAULT_PERSON_NAME, datetime.now(timezone.utc).isoformat(timespec="seconds")),
+        )
+        row = con.execute("select id, name, created_at from persons where id = ?", (cur.lastrowid,)).fetchone()
+    if con.execute("select 1 from solves where person_id is null limit 1").fetchone():
+        con.execute("update solves set person_id = ? where person_id is null", (row["id"],))
+    return row
+
+
+def _default_person_id(con: sqlite3.Connection) -> int:
+    return int(_ensure_default_person(con)["id"])
+
+
+def list_persons() -> list[dict]:
+    with _db() as con:
+        return [dict(r) for r in con.execute("select id, name, created_at from persons order by id")]
+
+
+def create_person(name: str) -> dict:
+    clean = (name or "").strip()
+    if not clean:
+        raise ValueError("请输入人物名字。")
+    if len(clean) > 30:
+        raise ValueError("人物名字最多 30 个字。")
+    created = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    with _db() as con:
+        if con.execute("select 1 from persons where name = ?", (clean,)).fetchone():
+            raise ValueError(f"已经存在叫「{clean}」的人物了。")
+        cur = con.execute("insert into persons (name, created_at) values (?, ?)", (clean, created))
+        return {"id": cur.lastrowid, "name": clean, "created_at": created}
+
+
+def get_person(person_id: int) -> dict | None:
+    with _db() as con:
+        r = con.execute("select id, name, created_at from persons where id = ?", (person_id,)).fetchone()
+        return dict(r) if r else None
+
+
+def default_person() -> dict:
+    with _db() as con:
+        return dict(_ensure_default_person(con))
 
 
 # ---------------------------------------------------------------------------------------
@@ -101,17 +164,29 @@ def _to_remote(row: dict) -> dict:
 
 def _store_local(con: sqlite3.Connection, row: dict, synced: bool, solve_id: int | None = None) -> int:
     vals = [row[k] if k != "splits" or isinstance(row[k], str) else json.dumps(row[k]) for k in COLS]
+    person_id = row.get("person_id")
+    if person_id is None:
+        person_id = _default_person_id(con)
     if solve_id is None:
-        cur = con.execute(f"insert into solves ({', '.join(COLS)}, synced) values ({', '.join('?' * (len(COLS) + 1))})",
-                          (*vals, int(synced)))
+        cur = con.execute(
+            f"insert into solves ({', '.join(COLS)}, person_id, synced) values ({', '.join('?' * (len(COLS) + 2))})",
+            (*vals, person_id, int(synced)),
+        )
         return cur.lastrowid
-    con.execute(f"insert or replace into solves (id, {', '.join(COLS)}, synced) values ({', '.join('?' * (len(COLS) + 2))})",
-                (solve_id, *vals, int(synced)))
+    con.execute(
+        f"insert or replace into solves (id, {', '.join(COLS)}, person_id, synced) values ({', '.join('?' * (len(COLS) + 3))})",
+        (solve_id, *vals, person_id, int(synced)),
+    )
     return solve_id
 
 
 def _sync(con: sqlite3.Connection, cfg: tuple[str, str]) -> None:
     """Send solves saved while offline (unless already there), then refresh the local copy."""
+    local_people = {r["id"]: r["person_id"] for r in con.execute("select id, person_id from solves where synced = 1")}
+    offline_people = {
+        (r["created_at"], r["scramble"], r["solution"]): r["person_id"]
+        for r in con.execute("select created_at, scramble, solution, person_id from solves where synced = 0")
+    }
     for r in con.execute("select * from solves where synced = 0").fetchall():
         q = urllib.parse.urlencode({"select": "id", "created_at": f"eq.{r['created_at']}", "scramble": f"eq.{r['scramble']}",
                                     "solution": f"eq.{r['solution']}"})
@@ -121,7 +196,12 @@ def _sync(con: sqlite3.Connection, cfg: tuple[str, str]) -> None:
     rows = _call(cfg, "GET", "solves?select=*&order=id")
     con.execute("delete from solves where synced = 1")
     for r in rows:
-        _store_local(con, r, True, r["id"])
+        row = dict(r)
+        if row.get("person_id") is None:
+            row["person_id"] = local_people.get(row.get("id")) or offline_people.get(
+                (row.get("created_at"), row.get("scramble"), row.get("solution"))
+            )
+        _store_local(con, row, True, row["id"])
 
 
 def where() -> str:
@@ -152,7 +232,10 @@ def _same_solve(con: sqlite3.Connection, row: dict) -> sqlite3.Row | None:
     """A saved solve with this scramble, these moves and no other time.  Doing the same scramble
     the same way again in another time is another solve."""
     moves = _moves_of(row["solution"])
-    for r in con.execute("select * from solves where scramble = ? order by id desc", (row["scramble"],)):
+    for r in con.execute(
+        "select * from solves where scramble = ? and person_id is ? order by id desc",
+        (row["scramble"], row.get("person_id")),
+    ):
         if r["solution"] != row["solution"] and (moves is None or _moves_of(r["solution"]) != moves):
             continue
         if r["time"] is None or row["time"] is None or abs(r["time"] - row["time"]) < 0.005:
@@ -172,7 +255,7 @@ def _change(con: sqlite3.Connection, cfg: tuple[str, str] | None, old: sqlite3.R
 
 
 def save(scramble: str, solution: str, total_time: float | None, source: str, analysis: dict,
-         replace: int | None = None) -> dict:
+         replace: int | None = None, person_id: int | None = None) -> dict:
     """Save a solve.  ``replace`` is a saved solve this one corrects (its moves were fixed, or its
     time added).  A solve that is already saved isn't saved twice.  ``saved`` in the result says
     what happened: "new", "updated" or "same"."""
@@ -201,6 +284,10 @@ def save(scramble: str, solution: str, total_time: float | None, source: str, an
     cfg = _remote()
     with _db() as con:
         old = con.execute("select * from solves where id = ?", (replace,)).fetchone() if replace is not None else None
+        owner = person_id if person_id is not None else (old["person_id"] if old is not None else _default_person_id(con))
+        if con.execute("select 1 from persons where id = ?", (owner,)).fetchone() is None:
+            raise ValueError(f"人物 {owner} 不存在。")
+        row["person_id"] = owner
         fix = old is not None
         old = old or _same_solve(con, row)
         if old is not None:
@@ -233,7 +320,7 @@ def _out(r: sqlite3.Row, full: bool) -> dict:
     return d
 
 
-def list_all() -> list[dict]:
+def list_all(person_id: int | None = None) -> list[dict]:
     cfg = _remote()
     with _db() as con:
         if cfg:
@@ -241,7 +328,14 @@ def list_all() -> list[dict]:
                 _sync(con, cfg)
             except Exception:  # offline: show the local copy
                 pass
-        return [_out(r, False) for r in con.execute("select * from solves order by created_at desc, id desc")]
+        if person_id is None:
+            rows = con.execute("select * from solves order by created_at desc, id desc")
+        else:
+            rows = con.execute(
+                "select * from solves where person_id = ? order by created_at desc, id desc",
+                (person_id,),
+            )
+        return [_out(r, False) for r in rows]
 
 
 def recent(limit: int = 200) -> list[tuple[str, str]]:

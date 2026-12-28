@@ -1,0 +1,26 @@
+# Backend runtime + test dependencies (Python 3.12, Windows).
+# Install:  backend\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+#
+# torch: the README one-liner used to miss it; wholesolve.py, tracking/detect.py and
+# tracking/model.py import it.  The PyPI wheel is CPU-only on Windows; for GPU (recommended
+# on an RTX card) install the CUDA build instead of this line:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu128
+torch==2.11.0
+
+fastapi==0.168.4
+uvicorn[standard]==0.58.0
+numpy==2.5.5
+pydantic==2.14.4
+pytest==9.2.0
+httpx==0.29.0
+python-multipart==0.0.37
+
+RubikTwoPhase==1.1.1
+opencv-python-headless==5.1.0.95
+scipy==1.18.1
+imageio-ffmpeg==0.8.2
+
+# Optional CubeCheck ONNX reader uses onnxruntime-directml on Windows (GPU);
+# on other platforms use onnxruntime.  The models themselves are downloaded separately
+# into backend/data/models/cubecheck/ (AGPL-3.0, not in git).
+onnxruntime-directml==1.24.4 ; sys_platform == "win32"

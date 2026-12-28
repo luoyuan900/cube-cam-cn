@@ -59,9 +59,9 @@ frontend/
   torch
   ```
 
-  **注意：README 的一键安装命令漏了 `torch`。** `cubecam/vision/wholesolve.py`、
+  完整清单见 `backend/requirements.txt`。`cubecam/vision/wholesolve.py`、
   `cubecam/tracking/detect.py`、`cubecam/tracking/model.py` 等会直接 `import torch`；
-  没有它，视频整段解码和贴纸模型全部报错、13 个测试失败。
+  没有它，视频整段解码和贴纸模型全部报错。PyPI 的 Windows torch 是 CPU 版，
   推荐与 CUDA 匹配的 GPU wheel（本机 RTX 3060）：
 
   ```powershell
@@ -104,13 +104,14 @@ npm run build    # tsc -b && vite build
 
 ```powershell
 cd backend
-.\.venv\Scripts\python.exe -m pytest tests -q
+.\.venv\Scripts\python.exe -m pytest -q
 ```
 
-**必须显式指定 `tests`**。直接 `pytest -q` 会把 `research/` 下的脚本当测试收集
-（例如 `research/dot_test.py` 读取 `sys.argv[1]` 导致 collection error）。
-全量测试约 2 分钟，其中 `test_wholesolve.py` / `test_video.py` 需要 torch；
-测试会写 `data/uploads/` 临时文件，`conftest.py` 会设置必要环境。
+`backend/pytest.ini` 已设置 `testpaths = tests`，直接运行 `pytest` 不会再收集
+`research/` 下的实验脚本；也可显式写 `pytest tests -q`。
+全量测试约 3 分钟，其中 `test_wholesolve.py` / `test_video.py` 需要 torch；
+测试会写 `data/uploads/` 临时文件，`conftest.py` 会设置必要环境并把测试历史库
+指向临时目录（视频任务完成会自动写历史，避免污染真实 `data/history.db`）。
 
 其他常用校验命令：
 
@@ -126,7 +127,7 @@ cd backend
 | `backend/data/tables/` | 是 | 20 个 RubikTwoPhase 表文件，约 71 MB（`phase1_prun` ≈ 35.2 MB、`phase2_prun` ≈ 27.9 MB，其余较小）。缺文件会自动重建，可能耗时 ~20 分钟；不要手删。 |
 | `backend/data/models/stickers.pt` | 是 | 4.8 MB，随仓库提供。`CUBECAM_TRACKER=model` 时启用；默认 classic 读取器仍可用。 |
 | `backend/data/models/cubecheck/*.onnx` | 否 | 可选第二读取器（`finder.onnx` / `refiner.onnx` / `reader-3.onnx`，共 22 MB，来自 hf-mirror 的 darshanvss/cubecheck main，AGPL-3.0，已屏蔽 git）。缺失时退回自带贴纸模型。 |
-| `backend/data/history.db` | 自动 | SQLite，`solves` 表；首次调用自动建表，空库属正常。 |
+| `backend/data/history.db` | 自动 | SQLite，`solves` 表（含 `person_id`）与 `persons` 表；首次调用自动建表并生成「默认人物」，旧库自动迁移补列，空库属正常。 |
 | `backend/data/uploads/` | 临时 | 服务器启动时 `clean_uploads()` 会清空；残留旧视频不影响正确性。 |
 | `backend/.env` | 否 | 缺失 = 离线模式（本地公式 + 本地历史）。 |
 | `backend/data/algs_cache.json` | 否 | 仅配置 Supabase 后生成；缺失时读 `cubecam/algs/data/*.json`。 |
@@ -147,13 +148,17 @@ cd backend
 - `POST /api/solve/optimal`（需 tables 就绪）、`POST /api/solve/cfop`
 - `GET /api/algs`、`POST /api/algs/reload`
 - `POST /api/analyze`、`GET /api/analyze/example`
-- `GET/POST /api/history`、`GET/DELETE /api/history/{solve_id}`
+- `GET /api/profiles`、`POST /api/profiles`
+- `GET/POST /api/history`（GET 支持 `?person_id=`）、`GET/DELETE /api/history/{solve_id}`
 - `POST /api/scan/face`、`POST /api/scan/classify`
 - `POST /api/video/upload`、`GET /api/video/upload/{id}`、`GET /api/video/upload/{id}/file|quick`
-- `POST /api/video`（同步/异步分析）、`GET /api/video/{job_id}`、`POST /api/video/{job_id}/align`、
-  `POST /api/video/check`
+- `POST /api/video`（入队分析）、`GET /api/video/jobs`（全部任务列表）、`GET /api/video/{job_id}`、
+  `POST /api/video/{job_id}/cancel`、`POST /api/video/{job_id}/align`、`POST /api/video/check`
 
-视频任务保存在进程内存 `JOBS` 中，重启后丢失；`data/uploads` 启动即清空。
+视频任务保存在进程内存 `JOBS` 中，重启后丢失；`data/uploads` 启动即清空。任务由单个
+daemon worker 严格按提交顺序逐个执行（队列 `_QUEUE`），可取消；任务完成且结果可复原时，
+worker 直接调用 `history.save(..., source="video", person_id=job.person_id)` 自动存历史，
+并把记录号写进 `result.history_id`。前端刷新恢复只保存任务 ID、人物、标记与编辑内容。
 
 ## 7. 开发约定与坑
 
@@ -170,6 +175,8 @@ cd backend
 - **相对路径**：数据路径大多基于 `__file__` 计算，但启动与测试仍建议在 `backend/` 下执行；
   README 里的命令都假设 `backend/` 为 cwd。
 - **许可证**：本仓库采用 `MIT + NO CLAUDE License (MITNC-1.0)`（`LicenseRef-MITNC-1.0`，见根目录 `LICENSE`），source-available，排除 Anthropic/Claude 相关主体；不适用于第三方依赖与可选 CubeCheck ONNX 模型（AGPL-3.0）。前端 `public/robots.txt` 包含对应的爬虫退出声明。
+- **人物档案**：存于 `history.db` 的 `persons` 表，前端当前人物存 `localStorage`（键 `cubecam.activePerson`）；历史保存与视频任务都携带 `person_id`，历史页只查当前人物。切换人物会清空前端当前视频状态（`v.clear()`），不取消服务端任务。
+- **测试历史隔离**：`tests/conftest.py` 把 `CUBECAM_HISTORY` 指到临时目录；不要去掉，否则视频 e2e 测试自动写历史会污染真实历史库。
 - **不要提交**：`.env`、`data/tables/`、`data/uploads/`、`data/history.db`、`data/models/cubecheck/`、
   `data/pseudo/`、`data/algs_cache.json`、`Sample Video/`、`research/external/`（见 `.gitignore`）。
 - **公式编辑**：直接改 `cubecam/algs/data/*.json` 或 Supabase `public.algorithms` 后跑

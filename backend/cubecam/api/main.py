@@ -206,13 +206,37 @@ def analyze_example():
 class HistoryIn(AnalyzeIn):
     source: str = Field("typed", pattern="^(typed|video)$")
     replace: int | None = Field(None, description="a saved solve this one corrects (moves fixed, time added)")
+    person_id: int | None = Field(None, description="profile the solve belongs to")
+
+
+class PersonIn(BaseModel):
+    name: str = Field(..., max_length=100)
+
+
+@app.get("/api/profiles")
+def profiles_list():
+    from .. import history
+
+    return {"profiles": history.list_persons()}
+
+
+@app.post("/api/profiles")
+def profiles_create(body: PersonIn):
+    from .. import history
+
+    try:
+        return history.create_person(body.name)
+    except ValueError as exc:
+        raise HTTPException(422, detail={"errors": [str(exc)]})
 
 
 @app.get("/api/history")
-def history_list():
+def history_list(person_id: int | None = None):
     from .. import history
 
-    solves = history.list_all()
+    if person_id is not None and history.get_person(person_id) is None:
+        raise HTTPException(422, detail={"errors": [f"人物 {person_id} 不存在。"]})
+    solves = history.list_all(person_id)
     return {"solves": solves, "trends": history.trends(solves), "stored": history.where()}
 
 
@@ -228,8 +252,12 @@ def history_save(body: HistoryIn):
         raise HTTPException(422, detail={"errors": [str(exc)]})
     if not a["summary"]["solved"]:
         raise HTTPException(422, detail={"errors": ["只有能复原魔方的步骤才可以保存。请先检查步骤。"]})
+    if body.person_id is not None and history.get_person(body.person_id) is None:
+        raise HTTPException(422, detail={"errors": [f"人物 {body.person_id} 不存在。"]})
     try:
-        return history.save(body.scramble, body.solution, body.total_time, body.source, a, body.replace)
+        return history.save(body.scramble, body.solution, body.total_time, body.source, a, body.replace, body.person_id)
+    except ValueError as exc:
+        raise HTTPException(422, detail={"errors": [str(exc)]})
     except history.StoreError as exc:
         raise HTTPException(503, detail={"errors": [str(exc)]})
 
@@ -393,6 +421,8 @@ async def video_upload(
     upload_id: str = Form(""),
     start: float | None = Form(None),
     end: float | None = Form(None),
+    person_id: int | None = Form(None),
+    name: str = Form(""),
 ):
     """Analyze a solve video with its scramble; returns a job id to poll.  Send the ``video``,
     or the ``upload_id`` of one prepared with /api/video/upload.  With ``solution`` (the moves
@@ -416,17 +446,38 @@ async def video_upload(
             parse(solution)
         except ValueError as exc:
             raise HTTPException(422, detail={"errors": [f"无法识别你的步骤：{exc}"]})
+    from .. import history
+
+    if person_id is not None:
+        person = history.get_person(person_id)
+        if person is None:
+            raise HTTPException(422, detail={"errors": [f"人物 {person_id} 不存在。"]})
+    else:
+        person = history.default_person()
     if upload_id:
         up = _upload(upload_id)
         if up.status == "error":
             raise HTTPException(422, detail={"errors": [up.error or "视频准备失败。"]})
-        job = jobs.start(None, scramble, solution.strip() or None, start, end, upload_id=up.id)
+        job = jobs.start(
+            None, scramble, solution.strip() or None, start, end, upload_id=up.id,
+            person_id=person["id"], person_name=person["name"], name=name.strip() or scramble,
+        )
         return {"id": job.id}
     if video is None:
         raise HTTPException(422, detail={"errors": ["请选择这次复原的视频。"]})
     path = await _save_video(video)
-    job = jobs.start(path, scramble, solution.strip() or None, start, end)
+    job = jobs.start(
+        path, scramble, solution.strip() or None, start, end,
+        person_id=person["id"], person_name=person["name"], name=name.strip() or (video.filename or scramble),
+    )
     return {"id": job.id}
+
+
+@app.get("/api/video/jobs")
+def video_jobs():
+    from ..vision import jobs
+
+    return {"jobs": jobs.list_jobs()}
 
 
 @app.get("/api/video/{job_id}")
@@ -439,7 +490,21 @@ def video_status(job_id: str):
     progress = job.progress
     if job.status == "preparing" and (up := jobs.UPLOADS_DONE.get(job.upload_id)):
         progress = round(up.progress, 3)
-    return {"id": job.id, "status": job.status, "progress": progress, "error": job.error, "result": job.result}
+    return {
+        "id": job.id, "status": job.status, "progress": progress, "error": job.error, "result": job.result,
+        "name": job.name, "person_id": job.person_id, "person_name": job.person_name,
+        "upload_id": job.upload_id, "created": job.created, "solution": job.solution or "",
+    }
+
+
+@app.post("/api/video/{job_id}/cancel")
+def video_cancel(job_id: str):
+    from ..vision import jobs
+
+    job = jobs.cancel(job_id)
+    if job is None:
+        raise HTTPException(404, detail={"errors": ["这个分析任务已经不存在了。"]})
+    return jobs.public_job(job)
 
 
 class RetimeIn(BaseModel):

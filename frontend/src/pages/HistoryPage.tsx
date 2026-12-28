@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, api, type SavedSolve, type Trends } from "../api";
+import { PersonPicker } from "../components/PersonPicker";
+import { usePeople } from "../profiles";
 import { ANALYZE_HANDOFF } from "./VideoPage";
 
 const SERIES = [
@@ -279,15 +281,17 @@ function StepTrends({ t }: { t: Trends }) {
 }
 
 export function HistoryPage() {
+  const people = usePeople();
   const [solves, setSolves] = useState<SavedSolve[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
   const [acting, setActing] = useState<"open" | "delete">("open");
   const [trends, setTrends] = useState<Trends | null>(null);
 
-  const load = async () => {
+  const load = async (pid: number | null = people.activeId) => {
+    if (pid == null) return;
     try {
-      const h = await api.history();
+      const h = await api.history(pid);
       setSolves(h.solves);
       setTrends(h.trends);
       setError(null);
@@ -296,8 +300,12 @@ export function HistoryPage() {
     }
   };
   useEffect(() => {
-    void load();
-  }, []);
+    if (people.activeId == null) return;
+    setSolves(null);
+    setTrends(null);
+    void load(people.activeId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [people.activeId]);
 
   const oldestFirst = useMemo(() => (solves ? [...solves].reverse() : []), [solves]);
   const timed = useMemo(() => oldestFirst.filter((s) => s.time != null), [oldestFirst]);
@@ -336,7 +344,7 @@ export function HistoryPage() {
     setActing("delete");
     try {
       await api.deleteSolve(s.id);
-      await load();
+      await load(people.activeId);
     } catch (e) {
       setError(((e as ApiError).errors ?? [String(e)]).join(" "));
     } finally {
@@ -347,7 +355,8 @@ export function HistoryPage() {
   return (
     <div className="history">
       <h1>复原历史</h1>
-      <p className="lede">每次分析成功的复原都会自动保存在这里。</p>
+      <p className="lede">这里只显示当前人物的记录；每次分析成功的复原都会自动保存。</p>
+      <PersonPicker people={people} />
       {error && (
         <div className="errors" role="alert">
           <p>{error}</p>
@@ -355,9 +364,9 @@ export function HistoryPage() {
       )}
       {solves && solves.length === 0 && (
         <div className="empty">
-          <h2>还没有保存的复原</h2>
+          <h2>{people.active?.name ?? "当前人物"} 还没有保存的复原</h2>
           <p>
-            分析一次复原（手动输入步骤或视频分析都行），它会连同用时和停顿自动保存在这里。
+            分析一次复原（手动输入步骤或视频分析都行），它会连同用时和停顿自动保存在当前人物名下。
           </p>
           <a className="btn btn-hot" href="#/solve">
             去分析一次复原

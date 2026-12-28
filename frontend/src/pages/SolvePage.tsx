@@ -1,21 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ApiError, api, type Analysis, type CfopSolution, type OptimalSolution, type ScanResult } from "../api";
+import {
+  ApiError,
+  api,
+  type Analysis,
+  type CfopSolution,
+  type OptimalSolution,
+  type ScanResult,
+  type VideoJobSummary,
+} from "../api";
 import { AnalysisReport } from "../components/AnalysisReport";
 import { CubeNet, Palette } from "../components/CubeNet";
 import { CubePlayer } from "../components/CubePlayer";
 import { CubeScanner } from "../components/CubeScanner";
+import { PersonPicker } from "../components/PersonPicker";
 import { SolutionPanel } from "../components/SolutionPanel";
+import { VideoTaskList } from "../components/VideoTaskList";
 import { COLOR_NAME, COLORS, EMPTY, SOLVED, countColors, fullMask, setSticker, type Color } from "../cube";
-import {
-  ANALYZE_HANDOFF,
-  VideoDrop,
-  VideoEditor,
-  forgetVideoHistoryId,
-  rememberVideoHistoryId,
-  savedVideoHistoryId,
-  timedFromStart,
-  useVideo,
-} from "./VideoPage";
+import { usePeople } from "../profiles";
+import { ANALYZE_HANDOFF, VideoDrop, VideoEditor, useVideo } from "./VideoPage";
 
 type Cross = Color | "best";
 type Source = "typed" | "scan" | "net";
@@ -24,7 +26,7 @@ type Results =
   | {
       kind: "analysis";
       report: Analysis;
-      made: { scr: string; sol: string; t: number | null; source: "typed" | "video" };
+      made: { scr: string; sol: string; t: number | null; source: "typed" | "video"; personId: number | null };
       /** its place in the history, once saved */
       savedId: number | null;
       /** saved just now, so it can be taken out again here */
@@ -52,6 +54,10 @@ const errorsOf = (e: unknown) => (e as ApiError).errors ?? [String(e)];
  */
 export function SolvePage() {
   const v = useVideo();
+  const people = usePeople();
+  const lastPerson = useRef<number | null | undefined>(undefined);
+  const clearVideoRef = useRef(v.clear);
+  clearVideoRef.current = v.clear;
 
   // ---- the cube --------------------------------------------------------------------------
   const [scramble, setScramble] = useState(kept.scramble);
@@ -87,7 +93,6 @@ export function SolvePage() {
   /** moves taken out of the history again: not saved by themselves after that */
   const unwanted = useRef<string | null>(null);
   const resultsRef = useRef<HTMLElement>(null);
-  const autoSaving = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     Object.assign(kept, { scramble, solution, total, cross, movesOpen: movesWanted });
@@ -113,35 +118,32 @@ export function SolvePage() {
     }
   }, [v.result]);
 
-  // As soon as a video job finishes with a solved result, save it to history, so a reload
-  // before "Analyze this solve" cannot lose it. Later edits/analysis replace the same record.
+  // The server saves a finished video result to history by itself and puts the record id on
+  // the result; remember it so later edits/analysis update that same record.
   useEffect(() => {
-    const r = v.result;
     const job = v.jobId;
-    if (!r || !job || !r.solved || !r.moves.length) return;
-    const known = savedFromVideo.get(job) ?? savedVideoHistoryId(job);
-    if (known != null) {
-      savedFromVideo.set(job, known);
+    const id = v.result?.history_id;
+    if (job && id != null) savedFromVideo.set(job, id);
+  }, [v.result, v.jobId]);
+
+  // Switching profile resets the video editor for the next solve; server jobs keep running.
+  useEffect(() => {
+    if (people.activeId == null) return;
+    if (lastPerson.current === undefined) {
+      lastPerson.current = people.activeId;
       return;
     }
-    if (autoSaving.current.has(job)) return;
-    const start = r.start ?? 0;
-    const end = r.end ?? r.duration;
-    const { solution, total } = timedFromStart(r.moves, start, end);
-    const seconds = Number(total);
-    if (!solution || !(seconds > 0)) return;
-    autoSaving.current.add(job);
-    void api
-      .saveSolve(r.scramble, solution, seconds, "video")
-      .then((saved) => {
-        savedFromVideo.set(job, saved.id);
-        rememberVideoHistoryId(job, saved.id);
-      })
-      .catch((e) => {
-        autoSaving.current.delete(job);
-        setErrors(errorsOf(e));
-      });
-  }, [v.result, v.jobId]);
+    if (lastPerson.current === people.activeId) return;
+    lastPerson.current = people.activeId;
+    clearVideoRef.current();
+    setResults(null);
+    setSolution("");
+    setTotal("");
+    setNote(null);
+    setErrors([]);
+    setSaveError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [people.activeId]);
 
   /** Show a scramble on the cube. */
   const loadScramble = async (text: string) => {
@@ -316,6 +318,8 @@ export function SolvePage() {
     fromVideo = false,
     /** the saved solve this one corrects */
     replace: number | null = null,
+    /** profile to save under; defaults to the video job's owner or the active profile */
+    ownerId: number | null = null,
   ) => {
     setErrors([]);
     if (!scr.trim() || !sol.trim()) {
@@ -331,12 +335,13 @@ export function SolvePage() {
     setSaveError(null);
     try {
       const report = await api.analyze(scr, sol, t);
-      const made: Made = { scr, sol, t, source: from };
+      const owner = ownerId ?? (fromVideo ? (v.personId ?? people.activeId) : people.activeId);
+      const made: Made = { scr, sol, t, source: from, personId: owner };
       setResults({ kind: "analysis", report, made, savedId: already, justSaved: false, fromVideo });
       if (replace === null) reveal();
       if (report.summary.solved && already === null && sol !== exampleMoves && sol !== unwanted.current) {
         const job = fromVideo ? v.jobId : null;
-        void save(made, replace ?? (job ? (savedFromVideo.get(job) ?? savedVideoHistoryId(job) ?? null) : null), job);
+        void save(made, replace ?? (job ? (savedFromVideo.get(job) ?? v.result?.history_id ?? null) : null), job);
       }
     } catch (e) {
       setErrors(errorsOf(e));
@@ -350,11 +355,8 @@ export function SolvePage() {
     setSaving(true);
     setSaveError(null);
     try {
-      const saved = await api.saveSolve(made.scr, made.sol, made.t, made.source, replace);
-      if (job) {
-        savedFromVideo.set(job, saved.id);
-        rememberVideoHistoryId(job, saved.id);
-      }
+      const saved = await api.saveSolve(made.scr, made.sol, made.t, made.source, replace, made.personId);
+      if (job) savedFromVideo.set(job, saved.id);
       setResults((r) => (r?.kind === "analysis" && r.made === made ? { ...r, savedId: saved.id, justSaved: saved.saved === "new" } : r));
     } catch (e) {
       setSaveError(errorsOf(e).join(" "));
@@ -373,10 +375,7 @@ export function SolvePage() {
       await api.deleteSolve(savedId);
       unwanted.current = made.sol;
       for (const [job, id] of savedFromVideo) {
-        if (id === savedId) {
-          savedFromVideo.delete(job);
-          forgetVideoHistoryId(job);
-        }
+        if (id === savedId) savedFromVideo.delete(job);
       }
       setResults((r) => (r?.kind === "analysis" && r.made === made ? { ...r, savedId: null, justSaved: false } : r));
     } catch (e) {
@@ -391,7 +390,7 @@ export function SolvePage() {
     if (results?.kind !== "analysis") return;
     const { made, savedId, fromVideo } = results;
     setTotal(t);
-    void analyze(made.scr, made.sol, t, made.source, null, fromVideo, savedId);
+    void analyze(made.scr, made.sol, t, made.source, null, fromVideo, savedId, made.personId);
   };
 
   /** Fill everything in from a handed-over or example solve, then analyze it. */
@@ -403,7 +402,7 @@ export function SolvePage() {
     setTotal(h.total);
     setMovesWanted(true);
     setNote(h.note ?? null);
-    void analyze(h.scramble, h.solution, h.total, "typed", h.savedId ?? null);
+    void analyze(h.scramble, h.solution, h.total, "typed", h.savedId ?? null, false, null, people.activeId);
   };
 
   const loadExample = async () => {
@@ -437,7 +436,7 @@ export function SolvePage() {
   const working = busy || v.working;
   const act = () => {
     if (working || setup === null) return;
-    if (mode === "video") void v.analyze(setup, solution);
+    if (mode === "video") void v.analyze(setup, solution, people.activeId, v.fileName ?? "");
     else if (mode === "analyze") {
       const timed = v.ready ? v.timedSolve() : null;
       if (timed) void analyze(timed.scramble, timed.solution, timed.total, "video", null, true);
@@ -480,6 +479,7 @@ export function SolvePage() {
       <header className="page-head">
         <h1>我的魔方</h1>
         <p className="lede">输入打乱公式、扫描魔方，或者上传你的复原视频。然后让电脑给出解法，或者分析你的复原过程。</p>
+        <PersonPicker people={people} />
       </header>
 
       <div className="bench">
@@ -492,6 +492,15 @@ export function SolvePage() {
               ))}
             </div>
           )}
+          <VideoTaskList
+            currentJobId={v.jobId}
+            activePersonId={people.activeId}
+            onOpen={async (job: VideoJobSummary) => {
+              setErrors([]);
+              await v.loadJob(job.id);
+              setResults(null);
+            }}
+          />
         </section>
 
         <form

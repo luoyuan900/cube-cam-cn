@@ -151,6 +151,8 @@ export type VideoView = { t0: number; t1: number; labels: string };
 export type VideoResult = {
   /** "timed": your typed moves, timed from the video; "guessed": moves guessed from the video */
   mode?: "timed" | "guessed";
+  /** the history record saved automatically when the job finished */
+  history_id?: number | null;
   disagreements?: { t0: number; t1: number; move: number }[];
   read_right?: number;
   last_layer?: LastLayer | null;
@@ -171,13 +173,40 @@ export type VideoResult = {
   motion_step: number;
   warnings: string[];
 };
+export type VideoJobStatus = "queued" | "preparing" | "reading" | "tracking" | "done" | "error" | "canceled";
 export type VideoJob = {
   id: string;
-  status: "queued" | "preparing" | "reading" | "tracking" | "done" | "error";
+  status: VideoJobStatus;
   progress: number;
   error: string | null;
   result: VideoResult | null;
+  name?: string;
+  person_id?: number | null;
+  person_name?: string | null;
+  upload_id?: string | null;
+  created?: number;
+  solution?: string;
 };
+export type VideoJobSummary = {
+  id: string;
+  status: VideoJobStatus;
+  progress: number;
+  error: string | null;
+  created: number;
+  name: string;
+  scramble: string;
+  solution: string;
+  person_id: number | null;
+  person_name: string | null;
+  upload_id: string | null;
+  solved: boolean | null;
+  mode: "timed" | "guessed" | null;
+  sure: number | null;
+  history_id: number | null;
+  queue_position: number | null;
+  canceling: boolean;
+};
+export type Person = { id: number; name: string; created_at?: string };
 export type VideoCheck = {
   solved: boolean;
   mismatches: { t0: number; t1: number; cells: number[] }[];
@@ -213,6 +242,7 @@ export type HistorySplit = { title: string; key: string; time: number | null; mo
 
 export type SavedSolve = {
   id: number;
+  person_id?: number | null;
   created_at: string;
   source: "typed" | "video";
   scramble: string;
@@ -301,11 +331,30 @@ export const api = {
   analyze: (scramble: string, solution: string, total_time: number | null) =>
     call<Analysis>("/analyze", { scramble, solution, total_time }),
   example: () => call<ExampleSolve>("/analyze/example"),
-  history: () => call<{ solves: SavedSolve[]; trends: Trends | null }>("/history"),
+  history: (personId?: number | null) =>
+    call<{ solves: SavedSolve[]; trends: Trends | null }>(
+      personId != null ? `/history?person_id=${personId}` : "/history",
+    ),
+  people: () => call<{ profiles: Person[] }>("/profiles"),
+  createPerson: (name: string) => call<Person>("/profiles", { name }),
   savedSolve: (id: number) => call<SavedSolve>(`/history/${id}`),
   /** Save a solve; `replace` is the saved solve it corrects. The same solve is never saved twice. */
-  saveSolve: (scramble: string, solution: string, total_time: number | null, source: "typed" | "video", replace: number | null = null) =>
-    call<SavedSolve & { saved: "new" | "updated" | "same" }>("/history", { scramble, solution, total_time, source, replace }),
+  saveSolve: (
+    scramble: string,
+    solution: string,
+    total_time: number | null,
+    source: "typed" | "video",
+    replace: number | null = null,
+    personId: number | null = null,
+  ) =>
+    call<SavedSolve & { saved: "new" | "updated" | "same" }>("/history", {
+      scramble,
+      solution,
+      total_time,
+      source,
+      replace,
+      person_id: personId,
+    }),
   deleteSolve: (id: number) => call<{ deleted: number }>(`/history/${id}`, undefined, "DELETE"),
   scanFace: (image: Blob, mode: "guide" | "photo") => {
     const f = new FormData();
@@ -339,17 +388,29 @@ export const api = {
     if (!r.ok) throw new Error("没有可用的快速副本");
     return url;
   },
-  analyzePrepared: (id: string, scramble: string, solution: string, start: number | null, end: number | null) => {
+  analyzePrepared: (
+    id: string,
+    scramble: string,
+    solution: string,
+    start: number | null,
+    end: number | null,
+    personId: number | null = null,
+    name = "",
+  ) => {
     const f = new FormData();
     f.append("upload_id", id);
     f.append("scramble", scramble);
     f.append("solution", solution);
     if (start !== null) f.append("start", start.toFixed(3));
     if (end !== null) f.append("end", end.toFixed(3));
+    if (personId != null) f.append("person_id", String(personId));
+    if (name) f.append("name", name);
     return call<{ id: string }>("/video", f);
   },
   retimeVideo: (id: string, solution: string) => call<VideoResult>(`/video/${id}/align`, { solution }),
   videoJob: (id: string) => call<VideoJob>(`/video/${id}`),
+  videoJobs: () => call<{ jobs: VideoJobSummary[] }>("/video/jobs"),
+  cancelVideoJob: (id: string) => call<VideoJobSummary>(`/video/${id}/cancel`, undefined, "POST"),
   checkVideo: (scramble: string, moves: { move: string; t: number }[], views: VideoView[]) =>
     call<VideoCheck>("/video/check", { scramble, moves, views }),
   health: () => call<{ ok: boolean; optimal_ready: boolean }>("/health"),

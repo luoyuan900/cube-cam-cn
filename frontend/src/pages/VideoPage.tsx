@@ -57,7 +57,6 @@ function fixDuration(video: HTMLVideoElement, onDuration: (d: number) => void): 
 }
 
 const VIDEO_KEY = "cubecam.video.v1";
-const HISTORY_KEY = "cubecam.video.history";
 
 /** The video, its analysis and your edits, kept while you visit other pages (this tab only). */
 const kept: {
@@ -74,6 +73,8 @@ const kept: {
   sending: Promise<string> | null;
   marks: { start: number | null; end: number | null };
   typedMoves: boolean;
+  /** the profile this job belongs to */
+  personId: number | null;
   /** what the result was read for */
   asked: { scramble: string; solution: string } | null;
 } = {
@@ -89,6 +90,7 @@ const kept: {
   sending: null,
   marks: { start: null, end: null },
   typedMoves: false,
+  personId: null,
   asked: null,
 };
 
@@ -101,6 +103,7 @@ type StoredVideo = {
   marks: { start: number | null; end: number | null };
   asked: { scramble: string; solution: string } | null;
   typedMoves: boolean;
+  personId: number | null;
   edits: { moves: Move[]; start: number; end: number } | null;
 };
 
@@ -123,6 +126,7 @@ type StoredVideo = {
     }
     kept.asked = d.asked ?? null;
     kept.typedMoves = !!d.typedMoves;
+    kept.personId = d.personId ?? null;
     kept.edits = d.edits ?? null;
   } catch {
     /* ignore broken stored state */
@@ -140,6 +144,7 @@ export function persistVideo() {
       marks: kept.marks,
       asked: kept.asked,
       typedMoves: kept.typedMoves,
+      personId: kept.personId,
       edits: kept.edits,
     };
     if (!data.uploadId && !data.jobId) sessionStorage.removeItem(VIDEO_KEY);
@@ -152,41 +157,6 @@ export function persistVideo() {
 function clearStoredVideo() {
   try {
     sessionStorage.removeItem(VIDEO_KEY);
-  } catch {
-    /* ignore */
-  }
-}
-
-function historyMap(): Record<string, number> {
-  try {
-    const raw = sessionStorage.getItem(HISTORY_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === "object" ? (parsed as Record<string, number>) : {};
-  } catch {
-    return {};
-  }
-}
-
-export function savedVideoHistoryId(jobId: string): number | null {
-  const id = historyMap()[jobId];
-  return typeof id === "number" ? id : null;
-}
-
-export function rememberVideoHistoryId(jobId: string, id: number) {
-  try {
-    const all = historyMap();
-    all[jobId] = id;
-    sessionStorage.setItem(HISTORY_KEY, JSON.stringify(all));
-  } catch {
-    /* ignore */
-  }
-}
-
-export function forgetVideoHistoryId(jobId: string) {
-  try {
-    const all = historyMap();
-    delete all[jobId];
-    sessionStorage.setItem(HISTORY_KEY, JSON.stringify(all));
   } catch {
     /* ignore */
   }
@@ -235,6 +205,7 @@ export function useVideo() {
     kept.jobId ? { id: kept.jobId, status: kept.jobStatus ?? "queued", progress: kept.jobProgress } : null,
   );
   const [typedMoves, setTypedMoves] = useState(kept.typedMoves);
+  const [jobPersonId, setJobPersonId] = useState<number | null>(kept.personId);
   const [result, setResult] = useState<VideoResult | null>(kept.result);
   const [prepared, setPrepared] = useState<Prepared | null>(
     kept.uploadId
@@ -251,8 +222,9 @@ export function useVideo() {
     kept.typedMoves = typedMoves;
     kept.jobStatus = job?.status ?? null;
     kept.jobProgress = job?.progress ?? 0;
+    kept.personId = jobPersonId;
     persistVideo();
-  }, [file, url, result, marks, job, typedMoves]);
+  }, [file, url, result, marks, job, typedMoves, jobPersonId]);
 
   // a chosen video plays at once from the person's own file, and goes to the server meanwhile
   const pick = (f: File | undefined) => {
@@ -265,6 +237,7 @@ export function useVideo() {
     kept.jobProgress = 0;
     kept.asked = null;
     kept.typedMoves = false;
+    kept.personId = null;
     kept.fileName = f.name;
     const sending = api.prepareVideo(f).then(({ id }) => {
       if (kept.sending === sending) {
@@ -280,6 +253,7 @@ export function useVideo() {
     setResult(null);
     setJob(null);
     setTypedMoves(false);
+    setJobPersonId(null);
     setErrors([]);
     setMarks({ start: null, end: null });
     setPrepared({ id: "", status: "uploading", progress: 0, duration: null });
@@ -346,6 +320,11 @@ export function useVideo() {
         const j = await api.videoJob(jid);
         if (cancelled) return;
         setJob({ id: j.id, status: j.status, progress: j.progress });
+        if (j.person_id != null) {
+          kept.personId = j.person_id;
+          setJobPersonId(j.person_id);
+        }
+        if (j.status === "canceled") setErrors(["分析任务已取消。"]);
         if (j.status === "error") setErrors([j.error ?? "分析失败。"]);
         if (j.status === "done" && j.result) {
           setResult(j.result);
@@ -389,7 +368,7 @@ export function useVideo() {
   };
 
   /** Start reading the video; when something is missing the reason goes in errors. */
-  const analyze = async (scramble: string, solution: string) => {
+  const analyze = async (scramble: string, solution: string, personId: number | null = null, name = "") => {
     setErrors([]);
     const { sending } = kept;
     if (!prepared || (!sending && !prepared.id && !kept.uploadId)) return setErrors(["请先选择一个复原视频。"]);
@@ -402,8 +381,10 @@ export function useVideo() {
     kept.asked = null;
     kept.jobStatus = "sending";
     kept.jobProgress = 0;
+    kept.personId = personId;
     persistVideo();
     setTypedMoves(!!moves);
+    setJobPersonId(personId);
     setJob({ id: "", status: "sending", progress: 0 });
     try {
       const uploadId = sending ? await sending : prepared.id || kept.uploadId;
@@ -413,7 +394,7 @@ export function useVideo() {
         setJob(null);
         return setErrors(["请先选择一个复原视频。"]);
       }
-      const { id } = await api.analyzePrepared(uploadId, scramble, moves, marks.start, marks.end);
+      const { id } = await api.analyzePrepared(uploadId, scramble, moves, marks.start, marks.end, personId, name);
       if (sending && kept.sending !== sending) return;
       if (!sending && kept.uploadId !== uploadId) return;
       kept.jobId = id;
@@ -435,11 +416,16 @@ export function useVideo() {
 
   // poll the job
   useEffect(() => {
-    if (!job?.id || job.status === "done" || job.status === "error") return;
+    if (!job?.id || job.status === "done" || job.status === "error" || job.status === "canceled") return;
     const t = window.setTimeout(async () => {
       try {
         const j = await api.videoJob(job.id);
         setJob({ id: j.id, status: j.status, progress: j.progress });
+        if (j.person_id != null) {
+          kept.personId = j.person_id;
+          setJobPersonId(j.person_id);
+        }
+        if (j.status === "canceled") setErrors(["分析任务已取消。"]);
         if (j.status === "error") setErrors([j.error ?? "分析失败。"]);
         if (j.status === "done" && j.result) {
           // the editor shows the copy that was read: lighter to step through than the original
@@ -468,7 +454,39 @@ export function useVideo() {
     return { scramble: result.scramble, ...timedFromStart(e.moves, e.start, e.end) };
   };
 
-  /** Forget the video and start again. */
+  /** Load a finished task from the task list back into the editor. */
+  const loadJob = async (jobId: string) => {
+    const j = await api.videoJob(jobId);
+    if (j.status !== "done" || !j.result) throw new ApiError(409, [j.error ?? "这个任务还没有完成。"]);
+    release(kept.url);
+    kept.uploadId = j.upload_id ?? null;
+    kept.jobId = j.id;
+    kept.edits = null;
+    kept.asked = { scramble: j.result.scramble, solution: j.solution ?? "" };
+    kept.marks = { start: j.result.start ?? null, end: j.result.end ?? null };
+    kept.personId = j.person_id ?? null;
+    kept.jobStatus = "done";
+    kept.jobProgress = 1;
+    kept.fileName = j.name ?? null;
+    kept.typedMoves = !!j.solution;
+    persistVideo();
+    setFile(null);
+    setFileName(j.name ?? null);
+    setTypedMoves(!!j.solution);
+    setJobPersonId(j.person_id ?? null);
+    setResult(j.result);
+    setJob({ id: j.id, status: "done", progress: 1 });
+    setPrepared(
+      j.upload_id
+        ? { id: j.upload_id, status: "ready", progress: 1, duration: j.result.duration }
+        : null,
+    );
+    setUrl(j.upload_id ? api.preparedVideoUrl(j.upload_id) : null);
+    setErrors([]);
+    setMarks({ start: j.result.start ?? null, end: j.result.end ?? null });
+  };
+
+  /** Forget the video and start again.  Server jobs keep running and stay in the task list. */
   const clear = () => {
     release(kept.url);
     Object.assign(kept, {
@@ -484,6 +502,7 @@ export function useVideo() {
       sending: null,
       marks: { start: null, end: null },
       typedMoves: false,
+      personId: null,
       asked: null,
     });
     clearStoredVideo();
@@ -493,12 +512,13 @@ export function useVideo() {
     setResult(null);
     setJob(null);
     setTypedMoves(false);
+    setJobPersonId(null);
     setPrepared(null);
     setErrors([]);
     setMarks({ start: null, end: null });
   };
 
-  const working = !!job && job.status !== "done" && job.status !== "error";
+  const working = !!job && job.status !== "done" && job.status !== "error" && job.status !== "canceled";
   const progressText = !job
     ? ""
     : job.status === "tracking"
@@ -510,8 +530,10 @@ export function useVideo() {
         : job.status === "preparing"
           ? `正在准备视频… ${Math.round(job.progress * 100)}%`
           : job.status === "queued"
-            ? "正在开始…"
-            : `正在读取视频… ${Math.round(job.progress * 100)}%`;
+            ? "排队中…"
+            : job.status === "canceled"
+              ? "已取消"
+              : `正在读取视频… ${Math.round(job.progress * 100)}%`;
 
   return {
     file,
@@ -527,11 +549,13 @@ export function useVideo() {
     progressText,
     result,
     jobId: kept.jobId,
+    personId: jobPersonId,
     pick,
     cantPlay,
     analyze,
     answers,
     timedSolve,
+    loadJob,
     clear,
   };
 }
@@ -549,9 +573,21 @@ export function VideoDrop({ v }: { v: ReturnType<typeof useVideo> }) {
         <p className="drop-done">
           <strong>{v.file?.name ?? v.fileName ?? "你的视频"}</strong> 已读取。请在下方核对步骤。
         </p>
-        <button type="button" className="btn-quiet" onClick={v.clear}>
-          换一个视频
-        </button>
+        <div className="drop-actions">
+          <button type="button" className="btn-quiet" onClick={v.clear}>
+            换一个视频
+          </button>
+          <button
+            type="button"
+            className="btn-quiet"
+            onClick={() => {
+              v.clear();
+              setRecording(true);
+            }}
+          >
+            录制下一局
+          </button>
+        </div>
       </div>
     );
   }
@@ -587,8 +623,8 @@ export function VideoDrop({ v }: { v: ReturnType<typeof useVideo> }) {
         <>
           <div className="drop-head">
             <p className="drop-title">{v.file?.name ?? v.fileName ?? "你的视频"}</p>
-            <button type="button" className="btn-quiet" onClick={v.clear} disabled={v.working}>
-              移除视频
+            <button type="button" className="btn-quiet" onClick={v.clear}>
+              {v.working ? "开始下一局" : "移除视频"}
             </button>
           </div>
           <SolveMarker key={v.url} url={v.url} marks={v.marks} onMarks={v.setMarks} onCantPlay={v.cantPlay} disabled={v.working} />
